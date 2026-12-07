@@ -9,7 +9,7 @@
          номер сборки уже есть, уже поднимается на каждый выпуск и уже проверяется
          CI (без нового CACHE_NAME правка не доедет до людей, см. .github/workflows).
          Сторож в tests/suites/assets.js держит эти два числа в согласии. */
-      const APP_BUILD = 480;
+      const APP_BUILD = 481;
       const APP_VERSION = "4." + APP_BUILD;
       // Ролик о продукте: лендинг входа, «Тарифный план», «Поддержка» (см. promoVideoHtml).
       const PROMO_VIDEO = { src: "media/adervis-promo.mp4", poster: "media/adervis-promo.jpg", secs: 25 };
@@ -20140,7 +20140,11 @@
           const pct = Math.round((cur - prev) / prev * 100);
           const dir = pct > 0 ? 'up' : pct < 0 ? 'down' : 'flat';
           const good = dir === 'flat' ? '' : ((dir === 'up') === goodUp ? ' is-good' : ' is-bad');
-          return `<span class="db-delta is-${dir}${good}" title="К предыдущим ${span} мес (${prevLabel}): ${money(prev)}">${dir === 'up' ? '↑' : dir === 'down' ? '↓' : '→'} ${Math.abs(pct)}%</span><span class="db-delta-note">к прошлым ${span} мес</span>`;
+          /* Рост в разы — словами (07.12.2026): при маленькой прошлой базе панель
+             писала «↑ 1788%», «↑ 2859%» — такое число не читается, его пересчитываешь
+             в голове. «в 19 раз» говорит то же сразу. */
+          const val = pct >= 200 ? `в ${Math.round(cur / prev)} раз${[2, 3, 4].includes(Math.round(cur / prev) % 10) && ![12, 13, 14].includes(Math.round(cur / prev) % 100) ? 'а' : ''}` : `${Math.abs(pct)}%`;
+          return `<span class="db-delta is-${dir}${good}" title="К предыдущим ${span} мес (${prevLabel}): ${money(prev)}">${dir === 'up' ? '↑' : dir === 'down' ? '↓' : '→'} ${val}</span><span class="db-delta-note">к прошлым ${span} мес</span>`;
         };
         // При смещении назад (chartOffset>0) не прячем секцию целиком даже если период
         // пустой — иначе пропадают и стрелки навигации, вернуться к текущим месяцам будет нечем.
@@ -28559,7 +28563,13 @@
                     ${dayEvs.slice(0, MAX_LABELS).map(ev => {
                       const money$ = (ev.type === "payment" || ev.type === "expense") && numberValue(ev.amount, 0) > 0
                         ? (ev.type === "payment" ? "+" : "−") + money(ev.amount) : "";
-                      const text = money$ ? `${money$} · ${ev.title}` : ev.title;
+                      /* У дедлайна в ячейке — только имя сделки (07.12.2026). Подпись
+                         «Дедлайн: …» съедала половину плашки, и у каждой оставалось
+                         «Дедлайн: Ре…»: что за сделка, не прочесть. Что это дедлайн,
+                         говорит красный цвет плашки (как у плитки «Дедлайны» над
+                         календарём), а полное «Дедлайн: …» остаётся в подсказке. */
+                      const label = ev.type === "deadline" ? (ev.project || String(ev.title || "").replace(/^Дедлайн:\s*/, "")) : ev.title;
+                      const text = money$ ? `${money$} · ${label}` : label;
                       /* Проект в подсказке — только если он не то же самое, что
                          подпись: у денежного события без своего названия подписью
                          служит имя сделки, и подсказка выходила бы «Лукойл — ролик

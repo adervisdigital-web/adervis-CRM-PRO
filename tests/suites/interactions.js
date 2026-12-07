@@ -5511,12 +5511,14 @@ module.exports = async function ({ browser, baseUrl, test }) {
         const подписи = ячейка
           ? [...ячейка.querySelectorAll(".cal-event-label")].map((x) => x.textContent.trim())
           : null;
+        // 07.12.2026: у дедлайна в ячейке подпись — имя сделки без «Дедлайн:», узнаём его по виду плашки
+        const виды = ячейка ? [...ячейка.querySelectorAll(".cal-event-label")].map((x) => x.classList.contains("deadline")) : [];
         const список = [...document.querySelectorAll(".cal-type-chip")].length
           ? [...document.querySelectorAll("#appContent > div > div:last-child div[title]")]
               .map((x) => x.textContent.trim()).filter(Boolean)
           : [];
         return {
-          подписи,
+          подписи, виды,
           событийВдне: ячейка ? ячейка.querySelectorAll(".cal-dot-item").length : 0,
           свёрнуто: ячейка ? /\+\d+ ещё/.test(ячейка.textContent || "") : false,
           список: список.slice(0, 4),
@@ -5526,8 +5528,10 @@ module.exports = async function ({ browser, baseUrl, test }) {
       assert(r.подписи, "не нашёл сегодняшнюю ячейку календаря");
       assertEqual(r.событийВдне, 3, "в дне должно быть три события, найдено " + r.событийВдне);
       assert(r.свёрнуто, "для проверки нужен день, где часть событий свёрнута в «+N ещё»");
-      assert(/Дедлайн/.test(r.подписи[0] || ""),
+      assert(r.виды[0] && r.подписи[0] === "Свадьба, Пермь",
         "первой в ячейке стоит не дедлайн: " + JSON.stringify(r.подписи));
+      assert(!r.подписи.some((x) => /^Дедлайн:/.test(x)),
+        "в ячейке снова «Дедлайн: …» — имя сделки обрезается: " + JSON.stringify(r.подписи));
       assert(!r.подписи.some((x) => /Аванс/.test(x)),
         "деньги вытеснили из ячейки более важное событие: " + JSON.stringify(r.подписи));
 
