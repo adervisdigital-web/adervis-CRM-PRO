@@ -7177,6 +7177,15 @@
     }
     .kp-row-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex-shrink: 0; }
     .kp-row-dot.green { background: var(--green); }
+    /* Сделка без КП: этап полоской слева, как на доске сделок; название этапа в его цвет,
+       подмешанный к тексту — жёлтый «Согласование» читается и на светлой теме. */
+    .kp-row--deal {
+      background: linear-gradient(to right, var(--status-color, var(--line)) 0 3px, transparent 3px 100%), var(--panel);
+      /* без no-repeat картинка фона повторялась под правой рамкой — полоска была и справа */
+      background-repeat: no-repeat; background-origin: border-box;
+      padding-left: 15px;
+    }
+    .kp-row-stage { color: color-mix(in srgb, var(--status-color, var(--muted)) 72%, var(--text)); font-weight: 650; }
     .kp-row-main { flex: 1; min-width: 0; }
     .kp-row-name { font-weight: 700; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .kp-row-sub { font-size: 12px; color: var(--muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -8804,7 +8813,11 @@
     .kb-doc-card {
       background: var(--panel2); border: 1px solid var(--line);
       border-radius: var(--r-xl); padding: 16px; cursor: pointer; transition: var(--dur-1);
+      /* Кнопки прижаты к низу: у соседей по ряду описание в 2 или 3 строки,
+         и «Читать / Дублировать» стояли ступенькой на разной высоте. */
+      display: flex; flex-direction: column; align-items: flex-start;
     }
+    .kb-doc-actions { display: flex; gap: 8px; margin-top: auto; padding-top: 12px; }
     .kb-doc-card:hover { border-color: rgb(var(--primary-rgb) / .4); background: rgb(var(--primary-rgb) / .04); }
     .kb-doc-card h3 { margin: 0 0 6px; font-size: 14px; font-weight: 800; }
     .kb-doc-card p { margin: 0; font-size: 12px; }
@@ -11033,6 +11046,14 @@ button.is-busy::before {
 .tpl-card h3 { font-size: 13px; margin: 0; line-height: 1.3; }
 .tpl-card p { font-size: 12px; margin: 0; color: var(--muted); line-height: 1.45; }
 .tpl-card .badge { margin-top: auto; display: inline-flex; }
+.tpl-card-foot { margin-top: auto; padding-top: 6px; width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.tpl-card-foot .badge { margin-top: 0; }
+.tpl-card-go {
+  font-size: 12px; font-weight: 650; color: var(--primary-text); white-space: nowrap;
+  opacity: 0; transform: translateX(-4px); transition: opacity var(--dur-2), transform var(--dur-2);
+}
+.tpl-card:hover .tpl-card-go, .tpl-card:focus-visible .tpl-card-go { opacity: 1; transform: none; }
+@media (hover: none) { .tpl-card-go { opacity: 1; transform: none; } }
 .tpl-card:hover {
   transform: translateY(-2px);
   border-color: rgb(var(--primary-rgb) / .55);

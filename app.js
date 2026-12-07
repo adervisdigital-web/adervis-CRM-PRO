@@ -9,7 +9,7 @@
          номер сборки уже есть, уже поднимается на каждый выпуск и уже проверяется
          CI (без нового CACHE_NAME правка не доедет до людей, см. .github/workflows).
          Сторож в tests/suites/assets.js держит эти два числа в согласии. */
-      const APP_BUILD = 481;
+      const APP_BUILD = 482;
       const APP_VERSION = "4." + APP_BUILD;
       // Ролик о продукте: лендинг входа, «Тарифный план», «Поддержка» (см. promoVideoHtml).
       const PROMO_VIDEO = { src: "media/adervis-promo.mp4", poster: "media/adervis-promo.jpg", secs: 25 };
@@ -8884,7 +8884,7 @@
                   <span class="kb-cat-badge ${kbCatClass(d.cat)}">${escapeHtml(kbCats()[d.cat] || "Без тематики")}</span>
                   <h3>${escapeHtml(d.title)}</h3>
                   <p>${escapeHtml(kbPreview(d.content, 100))}</p>
-                  <div style="display:flex;gap:8px;margin-top:12px" onclick="event.stopPropagation()">
+                  <div class="kb-doc-actions" onclick="event.stopPropagation()">
                     <button class="btn small" onclick="app.kbOpen('${d.id}')">Читать</button>
                     <button class="btn small" onclick="app.kbDuplicate('${d.id}')">Дублировать</button>
                   </div>
@@ -19223,15 +19223,18 @@
                 <div class="u-meta" style="text-transform:uppercase;letter-spacing:.04em;font-weight:750;margin-bottom:8px">Без отправленного КП · ${drafts.length}</div>
                 <div class="kp-list">
                   ${drafts.slice(0, 30).map(d => `
-                    <div class="kp-row">
-                      <div class="kp-row-dot"></div>
+                    ${/* Серая точка у каждой строки ничего не сообщала. Этап — полоской
+                          слева и цветом названия, как на доске сделок (CRM_STATUS_COLOR):
+                          «Лид» и «Договор» отличаются с первого взгляда. Точку не красим —
+                          в списке отправленных выше она значит статус КП, а не этап. */""}
+                    <div class="kp-row kp-row--deal" style="--status-color:${CRM_STATUS_COLOR[d.crmStatus || 'Лид'] || 'var(--muted)'}">
                       <div class="kp-row-main" onclick="app.openDeal('${d.id}')" title="Открыть сделку" style="cursor:pointer">
                         <div class="kp-row-name">${escapeHtml(d.name || 'Без названия')}</div>
                         ${/* Этап воронки называем этапом. Без этого слова строка
                               спорила с заголовком над ней: под «Без отправленного
                               КП» стояла сделка, подписанная «КП отправлено» — это
                               её позиция в воронке, а не ссылка, ушедшая клиенту. */""}
-                        <div class="kp-row-sub">${d.client ? `${escapeHtml(d.client)} · ` : ''}этап «${escapeHtml(d.crmStatus || 'Лид')}»</div>
+                        <div class="kp-row-sub">${d.client ? `${escapeHtml(d.client)} · ` : ''}этап <span class="kp-row-stage">«${escapeHtml(d.crmStatus || 'Лид')}»</span></div>
                       </div>
                       ${/* Сумма колонкой — как в списке отправленных КП выше:
                             два списка стоят друг под другом и читаются вместе. */""}
@@ -35387,7 +35390,10 @@ Email: _____________________              Email: _____________________
                 <button type="button" class="tpl-card" onclick="app.createContractFromTemplate('${tpl.id}')">
                   <h3>${escapeHtml(tpl.name)}</h3>
                   <p>${escapeHtml(tpl.desc)}</p>
-                  <span class="badge">${escapeHtml(tpl.category)}</span>
+                  ${/* Карточка — кнопка, но ничем не говорила, что по нажатию сразу
+                        создаётся договор. Подсказка проявляется под курсором справа
+                        от категории; на тач-экранах видна всегда. */""}
+                  <span class="tpl-card-foot"><span class="badge">${escapeHtml(tpl.category)}</span><span class="tpl-card-go" aria-hidden="true">Создать →</span></span>
                 </button>
               `).join("")}
             </div>`;
