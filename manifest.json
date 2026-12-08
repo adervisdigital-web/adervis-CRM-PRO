@@ -1,11 +1,11 @@
 {
-  "name": "ADERVIS CRM — сметы и КП",
+  "name": "ADERVIS CRM: сметы и КП",
   "short_name": "ADERVIS CRM",
   "description": "Сметы и коммерческие предложения для видеопродакшна: расчёт по каталогу, КП ссылкой, аванс онлайн",
   "start_url": "./index.html",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#070b14",
+  "background_color": "#0c0c12",
   "theme_color": "#7c3aed",
   "lang": "ru",
   "icons": [

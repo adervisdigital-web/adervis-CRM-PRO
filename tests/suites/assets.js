@@ -654,7 +654,7 @@ module.exports = async function ({ test }) {
      OG/Twitter, JSON-LD, PWA, подпись на КП и брифе) — и то, что продаём мы
      по-прежнему смету и КП: это обещание в заголовке вкладки и на лендинге. */
   await test("витрина: имя «ADERVIS CRM» везде, обещание — смета и КП", () => {
-    assert(/<title>ADERVIS CRM — сметы и КП/.test(head), "заголовок вкладки: ожидается «ADERVIS CRM — сметы и КП…»");
+    assert(/<title>ADERVIS CRM: сметы и КП/.test(head), "заголовок вкладки: ожидается «ADERVIS CRM: сметы и КП…»");
     for (const re of [/og:title" content="ADERVIS CRM/, /twitter:title" content="ADERVIS CRM/, /"name": "ADERVIS CRM"/, /apple-mobile-web-app-title" content="ADERVIS CRM"/]) {
       assert(re.test(head), "в <head> имя продукта не «ADERVIS CRM»: " + re);
     }
@@ -662,7 +662,7 @@ module.exports = async function ({ test }) {
     assert(/^ADERVIS CRM/.test(manifest.name) && manifest.short_name === "ADERVIS CRM", "имя PWA не «ADERVIS CRM»: " + manifest.name + " / " + manifest.short_name);
     assert(/Сделано в <strong[^>]*>ADERVIS CRM<\/strong>/.test(app), "подпись на клиентском КП не «ADERVIS CRM»");
     assert(!/Сделано в <strong[^>]*>ADERVIS<\/strong>/.test(app), "где-то осталась подпись «Сделано в ADERVIS» без CRM");
-    assert(/Смета и КП —/.test(app) && /CRM для видеопродакшна/.test(app), "лендинг входа перестал говорить, что это и для кого");
+    assert(/Смета и КП<br>/.test(app) && /CRM для видеопродакшна/.test(app), "лендинг входа перестал говорить, что это и для кого");
   });
 
   /* Письма — та же витрина, но проверка её не видела: сторож выше читает только

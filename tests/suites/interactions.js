@@ -3713,7 +3713,7 @@ module.exports = async function ({ browser, baseUrl, test }) {
     assertEqual(after.estimateEntries.length, before.estimateEntries.length + 1,
       "правка сметы не попала в историю сделки");
     const rec = after.estimateEntries[0].text;
-    assert(rec.includes("→"), "запись о смете без перехода «было → стало»: " + rec);
+    assert(/было .+, стало /.test(rec), "запись о смете без перехода «было, стало»: " + rec);
 
     // Вторая правка подряд обязана обновить ту же запись, а не добавить новую.
     await page.evaluate((x) => window.app.openDeal(x.a), ids);
@@ -3807,7 +3807,7 @@ module.exports = async function ({ browser, baseUrl, test }) {
         return {
           status: deal && deal.crmStatus,
           section: row ? row.parentElement.dataset.section : null,
-          logged: ((deal && deal.activity) || []).some((a) => /Архив →/.test(a.text || "")),
+          logged: ((deal && deal.activity) || []).some((a) => /с «Архив» на /.test(a.text || "")),
         };
       }, victim);
 
