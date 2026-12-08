@@ -214,6 +214,47 @@ module.exports = async function ({ browser, baseUrl, test, shotDir }) {
     }
   });
 
+  await test("«Назад» на телефоне: сначала закрывает лист, потом возвращает раздел, а не закрывает приложение", async () => {
+    /* Аудит 08.12: записей в истории не было, «Назад» на Android уводил из приложения
+       с любого экрана (history.length 2 → 2, goBack() — на about:blank). */
+    const { context, page } = await bootLocal(browser, baseUrl, {
+      width: 390, height: 844, touch: true, seedDemo: true,
+    });
+    try {
+      await page.evaluate(() => window.app.go("home"));
+      await page.evaluate(() => window.app.go("clients"));
+      await page.evaluate(() => window.app.go("deal"));
+      await page.waitForTimeout(300);
+      await page.evaluate(() => window.app.setDealView("finance"));
+      await page.waitForTimeout(300);
+      // открыть лист разделов на нижней панели
+      await page.evaluate(() => window.app.toggleMobileNavSheet && window.app.toggleMobileNavSheet());
+      await page.waitForTimeout(300);
+      const sheetOpen = () => page.evaluate(() => !!document.querySelector("#mobileNavSheet .mobile-nav-sheet"));
+      const where = () => page.evaluate(() => ({ view: (document.getElementById("appContent") || { dataset: {} }).dataset.view || null, tab: ((document.querySelector(".deal-tabs-trigger-label") || {}).textContent || "").trim(), url: location.href }));
+      const opened = await sheetOpen();
+      assert(opened, "лист разделов не открылся — проверять нечего");
+
+      await page.goBack();
+      await page.waitForTimeout(400);
+      let w = await where();
+      assert(/index\.html|\/$/.test(w.url) && !/about:blank/.test(w.url), "«Назад» увёл со страницы приложения: " + w.url);
+      if (opened) {
+        assert(!(await sheetOpen()), "«Назад» не закрыл открытый лист");
+        assertEqual(w.view, "deal", "закрывая лист, «Назад» заодно сменил раздел");
+        await page.goBack(); await page.waitForTimeout(400); w = await where();
+      }
+      assertEqual(w.view, "deal", "«Назад» с вкладки сделки должен вернуть прошлую вкладку той же сделки");
+      assert(!/Финансы/.test(w.tab), "вкладка сделки не вернулась: " + w.tab);
+      await page.goBack(); await page.waitForTimeout(400); w = await where();
+      assertEqual(w.view, "clients", "«Назад» из сделки не вернул в «Клиенты»");
+      await page.goBack(); await page.waitForTimeout(400); w = await where();
+      assertEqual(w.view, "home", "«Назад» из «Клиентов» не вернул на «Проекты»");
+    } finally {
+      await context.close();
+    }
+  });
+
   await test("настройка меню открывается на телефоне при отрисованном сайдбаре", async () => {
     // Слепое пятно тестов: bootLocal идёт БЕЗ сессии, поэтому сайдбар пуст, а у
     // живого пользователя он отрисован и лишь скрыт CSS (max-width:0; opacity:0).

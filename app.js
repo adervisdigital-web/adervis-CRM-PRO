@@ -9,7 +9,7 @@
          номер сборки уже есть, уже поднимается на каждый выпуск и уже проверяется
          CI (без нового CACHE_NAME правка не доедет до людей, см. .github/workflows).
          Сторож в tests/suites/assets.js держит эти два числа в согласии. */
-      const APP_BUILD = 484;
+      const APP_BUILD = 485;
       const APP_VERSION = "4." + APP_BUILD;
       /* Загрузочный экран (#boot в index.html) уходит по знаку отсюда: «сессия есть, данные
          грузятся» (не держим дольше 1,6 с, дальше свой скелетон) и «готово». Без знака он
@@ -14157,6 +14157,66 @@
         render();
       }
 
+      /* ─── «Назад» на телефоне (мобильный аудит 08.12, Б1) ───
+         Записей в истории не было, и системная кнопка «Назад» на Android закрывала
+         приложение с любого экрана, даже при открытом листе. Теперь переход между
+         разделами и вкладками сделки — запись в истории. «Назад» сначала закрывает
+         верхний слой (окно, лист, список сделок, поиск, меню) и остаётся на месте,
+         а когда слоёв нет — возвращает прошлый раздел. Страницы клиентов (КП, бриф,
+         тайминг) и калькулятор историю не трогают. */
+      let _histRestoring = false;
+      const _histOn = () => !(_portalId || _timingId || _briefAgencyId || _calcMode);
+      const _histState = () => ({ adv: 1, view: state.view, dealView: state.view === "deal" ? (state.dealView || "") : "" });
+      function _histPush() {
+        if (_histRestoring || !_histOn()) return;
+        try {
+          const cur = history.state, nx = _histState();
+          if (cur && cur.adv && cur.view === nx.view && cur.dealView === nx.dealView) return;
+          history.pushState(nx, "");
+        } catch (e) { /* история недоступна — работаем как раньше */ }
+      }
+      function _closeTopLayer() {
+        const sm = document.getElementById("searchModal");
+        if (sm && sm.style.display === "flex") { closeSearch(); return true; }
+        if (_mobileSheet) { closeMobileSheet(); return true; }
+        if (_dealMenuOpen) { closeDealMenu(); return true; }
+        const mm = document.getElementById("mobileAddMenu");
+        if (mm && mm.classList.contains("open")) { closeMobileAddMenu(); return true; }
+        const gm = document.getElementById("globalAddMenu");
+        if (gm && gm.classList.contains("open")) { closeGlobalMenu(); return true; }
+        if (state.howtoVideo != null) { closeHowtoVideo(); return true; }
+        if (state.financeModal) { closeFinanceModal(); return true; }
+        if (state.taskModal) { closeTaskModal(); return true; }
+        if (state.catalogEditId) { closeCatalogEdit(); return true; }
+        if (state.clientModal) { closeClientModal(); return true; }
+        if (state.dealModal) { closeDealModal(); return true; }
+        if (state.editTransactionModal) { closeEditTransactionModal(); return true; }
+        if (state.packageEditModal) { closePackageEditModal(); return true; }
+        if (state.helpModal) { closeHelpModal(); return true; }
+        if (state.docsModal) { closeDocsModal(); return true; }
+        if (state.adminModal) { closeAdminModal(); return true; }
+        if (state.briefEditorType) { closeBriefEditor(); return true; }
+        if (state.catalogGroupsConfigOpen) { closeCatalogGroupsConfig(); return true; }
+        if (state.pkgCatsConfigOpen) { closePkgCatsConfig(); return true; }
+        if (state.wizardModal) { cancelWizard(); return true; }
+        if (state.dealSwitcherOpen) { closeDealSwitcher(); return true; }
+        // Диалоги подтверждения живут вне состояния и закрываются по Esc.
+        const dlg = document.querySelector('[aria-modal="true"]');
+        if (dlg) { dlg.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); return true; }
+        return false;
+      }
+      window.addEventListener("popstate", (e) => {
+        if (!_histOn()) return;
+        if (_closeTopLayer()) { try { history.pushState(_histState(), ""); } catch (er) {} return; }
+        const st = e.state;
+        if (!st || !st.adv) return;
+        _histRestoring = true;
+        try {
+          if (st.view && st.view !== state.view) go(st.view);
+          if (st.view === "deal" && st.dealView && st.dealView !== state.dealView) setDealView(st.dealView);
+        } finally { _histRestoring = false; }
+      });
+
       function go(view) {
         // «Каталог» и «Пакеты» объединены в раздел «Услуги» с внутренним переключателем.
         // Старые вызовы go('catalog')/go('packages') ведут в единый раздел на нужную вкладку.
@@ -14172,6 +14232,7 @@
         // не убрана, а отложена — как это уже сделано для поиска.
         _debouncedViewSave();
         render();
+        _histPush();
         if (view === "calendar" || view === "global-calendar") loadGoogleCalendarEvents();
       }
 
@@ -14328,7 +14389,7 @@
         /* render() держит прокрутку, пока state.view тот же (сделка), — и «Сформировать КП»
            из низа сметы открывал КП с середины страницы (аудит 08.12: 4783 px). Другой
            раздел сделки начинаем сверху. */
-        if (changed) window.scrollTo(0, 0);
+        if (changed) { window.scrollTo(0, 0); _histPush(); }
       }
 
       function setCrmFilter(value) {
@@ -36561,6 +36622,7 @@ Email: _____________________              Email: _____________________
         load();
       }
       initEvents();
+      try { if (_histOn()) history.replaceState(_histState(), ""); } catch (e) {}
       if (_briefAgencyId) document.body.classList.add('brief-mode');
       if (_portalId || _timingId) document.body.classList.add('portal-mode');   // тайминг по ссылке — та же гостевая оболочка без меню
       render();
