@@ -12454,3 +12454,45 @@ button.summary-adjust-row:hover { background: rgb(var(--primary-rgb) / .06); bor
     @media (prefers-reduced-motion: reduce) {
       .crm-news, .crm-news-text { transition: none; }
     }
+
+/* Телефон: над нижней панелью была стопка из плавающей плашки «Пробный период», плашки
+   установки, уведомления и «Наверх» — лежали друг на друге и на контенте (аудит 08.12,
+   до 122 px высоты). Плашку триала на телефоне заменяет блок на «Проектах»
+   (renderUpgradeBanner, последние 7 дней), «Наверх» уступает плашке установки. */
+@media (max-width: 640px) {
+  #payBannerBar { display: none !important; }
+  body:has(.pwa-install-toast) .scroll-top-btn { display: none; }
+}
+
+/* Шапка сделки: на компьютере плашки ведут себя как раньше (обёртка прозрачна для раскладки),
+   значок «назад» не показывается — только подпись. */
+.deal-chips { display: contents; }
+.deal-back-ic { display: none; }
+.deal-back-ic svg { transform: rotate(180deg); }
+/* Телефон: шапка сделки 339 → ~220 px (аудит 08.12). Состав тот же, меняется плотность:
+   «назад» — значок в ряду с выбором сделки, плашки одной строкой с прокруткой вбок,
+   лента этапов и вкладки ближе. */
+@media (max-width: 640px) {
+  .deal-bar { padding: 10px 12px 0; margin-bottom: 10px; }
+  .deal-bar .deal-compact-row { gap: 6px; }
+  .deal-bar .deal-nav-group { flex-wrap: wrap; gap: 8px; align-items: center; }
+  .deal-bar .deal-back { flex: 0 0 auto; width: 44px; min-width: 44px; height: 44px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+  .deal-bar .deal-back .deal-back-label { display: none; }
+  .deal-bar .deal-back .deal-back-ic { display: inline-flex; }
+  .deal-bar #dealBarSwitcher { flex: 1 1 0; min-width: 0; }
+  .deal-bar .deal-chips { flex: 1 0 100%; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; white-space: nowrap; margin: 0 -12px; padding: 0 12px; }
+  .deal-bar .deal-chips::-webkit-scrollbar { display: none; }
+  .deal-bar .deal-chips > * { flex: 0 0 auto; }
+  .deal-bar .deal-chips:empty { display: none; }
+  .deal-bar .deal-stage-progress { padding: 6px 6px 8px; }
+  .deal-bar .deal-tabs-row { margin-top: 4px !important; }
+}
+@media (max-width: 640px) {
+  /* выбор сделки на всю оставшуюся строку; одна разделительная линия вместо двух подряд */
+  .deal-bar #dealBarSwitcher .deal-switcher-btn { width: 100%; max-width: none; }
+  .deal-bar .deal-compact-row { margin-bottom: 0; padding-bottom: 8px; border-bottom: 0; }
+}
+@media (max-width: 640px) {
+  /* без этого ряд растягивался по ширине ленты плашек (white-space: nowrap) и выбор сделки уезжал за край */
+  .deal-bar .deal-compact-row, .deal-bar .deal-nav-group { min-width: 0; width: 100%; max-width: 100%; }
+}

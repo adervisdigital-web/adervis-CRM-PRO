@@ -9,7 +9,7 @@
          номер сборки уже есть, уже поднимается на каждый выпуск и уже проверяется
          CI (без нового CACHE_NAME правка не доедет до людей, см. .github/workflows).
          Сторож в tests/suites/assets.js держит эти два числа в согласии. */
-      const APP_BUILD = 483;
+      const APP_BUILD = 484;
       const APP_VERSION = "4." + APP_BUILD;
       /* Загрузочный экран (#boot в index.html) уходит по знаку отсюда: «сессия есть, данные
          грузятся» (не держим дольше 1,6 с, дальше свой скелетон) и «готово». Без знака он
@@ -14319,11 +14319,16 @@
       }
 
       function setDealView(view) {
+        const changed = state.dealView !== view;
         state.dealView = view;
         // Выбрал вкладку — лист закрывается сам, как и при выборе раздела в go().
         closeMobileSheet();
         save();
         render();
+        /* render() держит прокрутку, пока state.view тот же (сделка), — и «Сформировать КП»
+           из низа сметы открывал КП с середины страницы (аудит 08.12: 4783 px). Другой
+           раздел сделки начинаем сверху. */
+        if (changed) window.scrollTo(0, 0);
       }
 
       function setCrmFilter(value) {
@@ -17862,7 +17867,9 @@
         // проектах», пока человек стоял в «Клиентах». «Задачи» не значились нигде —
         // там не подсвечивалось вообще ничего.
         const mbnViewMap = {
-          mbnHome: ["home","wizard","profile","plans","settings","support","crm"],
+          // Настройки, профиль, тарифы и поддержка открываются из меню профиля, а не
+          // из панели: подсвечивать за них «Проекты» значило врать «вы в проектах».
+          mbnHome: ["home","wizard","crm"],
           mbnDeal: ["deal","estimate","proposal","tasks","finance","team","calendar","versions"],
           // Календарь — в «Разделах»: кнопка «Финансы» ведёт только в финансы,
           // а подсвечивалась и на календаре (обход 29.09.2026) — «вы здесь»
@@ -20703,7 +20710,10 @@
         const exp = _userProfile.subscription_expires_at;
         if (!exp) return '';
         const days = Math.ceil((new Date(exp) - new Date()) / 86400000);
-        if (days > 3) return '';
+        // На телефоне плавающая плашка «Пробный период» скрыта (лежала поверх контента и
+        // плашки установки над нижней панелью) — напоминание живёт здесь всю последнюю неделю.
+        const phone = window.matchMedia && window.matchMedia('(max-width: 640px)').matches;
+        if (days > (phone ? 7 : 3)) return '';
         const text = days <= 0
           ? 'Пробный период закончился. Оформите подписку, чтобы продолжить работу'
           : `Пробный период заканчивается ${days === 1 ? 'завтра' : `через ${days} дн.`}. Оформите подписку, чтобы не потерять доступ`;
@@ -23712,7 +23722,7 @@
                   ${icon("search", 14)}
                   <input id="estSearch" type="search" placeholder="Найти в смете" autocomplete="off" value="${escapeHtml(_estSearch)}"
                     oninput="app.setEstimateSearch(this.value)" aria-label="Найти позицию в смете">
-                </label>` : `<span class="est-bar-hint">${displayTotal(t).budgetOnly ? "Разбейте бюджет на позиции" : "Смета пуста. Начните с каталога или готового пакета"}</span>`}
+                </label>` : `${displayTotal(t).budgetOnly ? "" /* у сделки одной суммой то же сказано блоком ниже: подсказка в полосе была третьим повтором */ : `<span class="est-bar-hint">Смета пуста. Начните с каталога или готового пакета</span>`}`}
                 <div class="est-bar-actions no-print">
                   <div class="est-split">
                     <button type="button" class="btn small est-split-main" onclick="app.go('catalog')" title="Весь каталог услуг">${icon("catalog", 14)} Каталог</button>
@@ -23771,8 +23781,8 @@
                       return d.budgetOnly
                         ? emptyState({
                             icon: "doc",
-                            title: `Бюджет ${money(d.total)} без разбивки`,
-                            text: "Позиций пока нет. Разбейте сумму на позиции, чтобы собрать КП и посчитать маржу.",
+                            title: "Позиций пока нет",
+                            text: `Разбейте ${money(d.total)} на позиции из каталога или пакета, чтобы собрать КП и посчитать маржу.`,
                             // Каталог и пакет — в полосе над сметой (одно место добавления).
                             cta: budgetBtn("Изменить бюджет")
                           })
@@ -29043,8 +29053,11 @@
           <div class="deal-bar no-print">
             <div class="deal-compact-row">
               <div class="deal-nav-group">
-                <button class="btn small" onclick="app.go('home')">Проекты</button>
+                ${/* На телефоне — значок 44×44 в одном ряду с выбором сделки (аудит 08.12:
+                      шапка занимала 339 px из 780), на компьютере — подпись, как было. */""}
+                <button class="btn small deal-back" onclick="app.go('home')" aria-label="К проектам" title="К проектам"><span class="deal-back-ic" aria-hidden="true">${icon("chevron", 16)}</span><span class="deal-back-label">Проекты</span></button>
                 <div id="dealBarSwitcher">${renderDealSwitcherButtonHtml()}</div>
+                <div class="deal-chips">
                 ${state.project.client ? `<span class="badge" style="font-size:12px">${escapeHtml(state.project.client)}</span>` : ""}
                 ${/* Пустая смета: считать маржу не из чего, а капсула всё равно
                       писала «0% маржа» — и в шапке, и в «Итогах» ниже, то есть
@@ -29055,6 +29068,7 @@
                 ${/* Плашка срока — кнопка (владелец 12.10: «сделай, чтобы кнопка дедлайна нажималась»):
                       открывает карточку сделки сразу на поле дедлайна — сдвинуть или убрать срок */""}
                 ${(() => { const u = dealDeadlineUrgency(state.project); if (!u || u.level === "ok") return ""; const pid = String(state.activeProjectId || "").replace(/'/g, ""); return `<button type="button" class="deal-deadline-pill" onclick="app.openDealModal('${pid}','deadline')" title="Изменить дедлайн" style="font-size:12px;font-weight:800;color:${u.color};background:${u.level==="overdue"||u.level==="critical"?"rgba(220,38,38,.12)":"rgba(202,138,4,.12)"};border:1px solid ${u.level==="overdue"||u.level==="critical"?"rgba(220,38,38,.35)":"rgba(202,138,4,.35)"};padding:3px 9px;border-radius:99px">${icon("calendar", 11)} ${escapeHtml(u.label)}</button>`; })()}
+                </div>
               </div>
 
               <div class="deal-actions-group">
@@ -33034,7 +33048,8 @@ grant execute on function update_telegram_recipients(uuid, jsonb) to authenticat
         if (state.dealSwitcherOpen) {
           _dealSwitcherQuery = "";
           renderDealBar();
-          setTimeout(() => document.getElementById("dealSwitcherSearch")?.focus(), 60);
+          // На телефоне фокус в поиске сразу выдвигал клавиатуру на пол-экрана поверх списка.
+          if (window.matchMedia && window.matchMedia("(hover: hover)").matches) setTimeout(() => document.getElementById("dealSwitcherSearch")?.focus(), 60);
         } else {
           renderDealBar();
         }
