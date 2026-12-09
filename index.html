@@ -54,80 +54,104 @@
 
   <script src="theme-init.js"></script>
 
-  <!-- Загрузочный экран: показывается с первого кадра, до style.css и app.js.
-       Тема и схема уже стоят на <html> (theme-init.js выше), поэтому фон сразу свой.
-       Режиссура: один герой (знак), контур прорисовывается светом и заливается,
-       по плашке один раз проходит блик; кольцо и линия прогресса — второй план;
-       сетка и свечение — фон. Выход: знак чуть растёт и тает, приложение проявляется. -->
+  <!-- Загрузочный экран: показывается с первого кадра, до app.js. Тема уже стоит на <html>
+       (theme-init.js выше), поэтому фон сразу свой. Режиссура «Фокус»: один герой, золотой
+       знак ADERVIS. Через центр проходит штрих света, знак выходит из расфокуса в резкость,
+       логотип сходится трекингом, линия прогресса идёт по настоящим этапам. Уход: знак
+       уходит в расфокус и тает, приложение проявляется. -->
   <style id="bootCss">
-    /* Всё движение заставки — transform и opacity: их считает компоновщик, и анимация
-       не замирает, пока основной поток разбирает app.js (stroke-dashoffset и clip-path замирали). */
-    .boot{--eo:cubic-bezier(.22,1,.36,1);--es:cubic-bezier(.4,0,.2,1);--ac:#6c00ff;--ac2:#a46bff;--acr:108,0,255;
-      --bg:#0c0c12;--ink:#f4f3f8;--line:rgba(255,255,255,.08);--dot:rgba(255,255,255,.075);
-      position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;overflow:hidden;
-      background:var(--bg);color:var(--ink);transition:opacity .5s var(--es),visibility 0s linear .5s}
-    html[data-theme="light"] .boot{--bg:#f0f2f5;--ink:#15141f;--line:rgba(21,20,31,.1);--dot:rgba(21,20,31,.09);--ac:#5b4ee8;--ac2:#8f86ff;--acr:91,78,232}
-    html[data-accent="indigo"] .boot{--ac:#1f6feb;--ac2:#4d9dff;--acr:31,111,235}
-    html[data-accent="emerald"] .boot{--ac:#0a7a43;--ac2:#16b364;--acr:10,122,67}
-    html[data-accent="amber"] .boot{--ac:#b45309;--ac2:#e08c0b;--acr:180,83,9}
-    html[data-accent="teal"] .boot{--ac:#0d7f8f;--ac2:#14b8c4;--acr:13,127,143}
-    html[data-accent="graphite"] .boot{--ac:#4b5563;--ac2:#7c8a9e;--acr:75,85,99}
-    html[data-accent="midnight"] .boot{--ac:#3352d1;--ac2:#6d8bff;--acr:51,82,209}
-    .boot::before{content:"";position:absolute;inset:0;background-image:radial-gradient(var(--dot) 1px,transparent 1.3px);background-size:22px 22px;background-position:center;
-      -webkit-mask-image:radial-gradient(circle at 50% 47%,#000 0,transparent 42vmin);mask-image:radial-gradient(circle at 50% 47%,#000 0,transparent 42vmin)}
-    .boot::after{content:"";position:absolute;inset:0;background:radial-gradient(circle at 50% 46%,rgba(var(--acr),.30),transparent 34vmin);
-      animation:bootBreath 2.4s var(--es) infinite alternate}
-    .boot__core{position:relative;z-index:1;display:grid;justify-items:center;gap:26px;transform:translateY(-2vh);
-      transition:transform .5s var(--es),opacity .45s var(--es)}
-    .boot__mark{position:relative;width:92px;height:92px}
-    .boot__ring{position:absolute;inset:-30px;border-radius:50%;border:1px solid var(--line);opacity:0;animation:bootFade .4s .15s var(--eo) forwards}
-    .boot__ring::before{content:"";position:absolute;inset:-1px;border-radius:50%;
-      background:conic-gradient(from 0deg,transparent 0 68%,rgba(var(--acr),.15) 78%,var(--ac2) 96%,transparent 100%);
-      -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 2px),#000 calc(100% - 1.5px));mask:radial-gradient(farthest-side,transparent calc(100% - 2px),#000 calc(100% - 1.5px));
-      animation:bootSpin 2.4s linear infinite}
-    .boot__tile{position:absolute;inset:0;border-radius:26px;overflow:hidden;background:linear-gradient(145deg,var(--ac2),var(--ac) 62%);
-      box-shadow:0 22px 54px -16px rgba(var(--acr),.75),inset 0 1px 0 rgba(255,255,255,.28);animation:bootIn .4s var(--eo) both}
-    .boot__tile::after{content:"";position:absolute;inset:-20%;background:linear-gradient(105deg,transparent 38%,rgba(255,255,255,.5) 50%,transparent 62%);
-      transform:translateX(-110%);animation:bootSweep .8s 1s var(--eo) forwards}
-    .boot__a{position:absolute;left:18%;top:17%;width:64%;height:64%;overflow:visible}
-    /* контур знака открывается сверху вниз: внешняя рамка едет вниз, внутренняя — навстречу */
-    .boot__scan{position:absolute;left:18%;top:15%;width:64%;height:68%;overflow:hidden;transform:translateY(-100%);animation:bootScanO .9s .1s cubic-bezier(.5,0,.3,1) forwards}
-    .boot__scan-in{position:absolute;inset:0;transform:translateY(100%);animation:bootScanI .9s .1s cubic-bezier(.5,0,.3,1) forwards}
-    .boot__scan-in .boot__a{left:0;top:2.9%;width:100%;height:94.1%}
-    .boot__scan::after{content:"";position:absolute;left:12%;right:12%;bottom:0;height:2px;border-radius:2px;background:#ffe39a;
-      box-shadow:0 0 12px 3px rgba(255,214,110,.75);animation:bootBeam 1s .1s linear forwards}
-    .boot__line path{fill:none;stroke:#ffd76e;stroke-width:30;stroke-linejoin:round;opacity:.95}
-    .boot__fill{opacity:0;filter:drop-shadow(0 0 5px rgba(246,189,58,.55));animation:bootFade .45s .85s var(--es) forwards}
-    .boot__fill path{fill:#f6bd3a}
-    .boot__word{font:600 12px/1 "Space Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;letter-spacing:.34em;text-indent:.34em;opacity:0;
-      animation:bootFade .4s .35s var(--eo) forwards}
-    .boot__word b{font-weight:600;color:var(--ac2)}
-    html[data-theme="light"] .boot__word b{color:var(--ac)}
-    .boot__bar{position:relative;width:132px;height:2px;border-radius:2px;background:var(--line);overflow:hidden;opacity:0;animation:bootFade .4s .35s var(--eo) forwards}
-    .boot__bar i{position:absolute;inset:0;border-radius:2px;background:linear-gradient(90deg,var(--ac),var(--ac2));box-shadow:0 0 10px var(--ac2);
+    /* Движение заставки только через transform и opacity: их ведёт компоновщик, и кадр не
+       замирает, пока основной поток разбирает app.js (stroke-dashoffset, clip-path, width
+       замирали). Фильтры (размытие, тень) статичные. Знак и буквы логотипа заданы контурами
+       SVG, шрифты заставке не нужны. */
+    .boot{--eo:cubic-bezier(.16,1,.3,1);--es:cubic-bezier(.65,0,.35,1);--mk:112px;--cap:13.5px;--sw:min(64vw,720px);
+      --bg:#0c0c12;--ink:#f4f3f8;--mute:rgba(244,243,248,.42);--track:rgba(255,255,255,.075);
+      --g1:#ffd978;--g2:#f6bd3a;--g3:#e5a01e;--glow:246,189,58;--core:rgba(255,246,222,.95);--grain:.04;
+      --a0:#201b15;--a1:#1c1815;--a2:#161414;--a3:#111013;--a4:#0e0d12;
+      position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;overflow:hidden;color:var(--ink);
+      /* свет вокруг знака с мягким краем (в тёмной теме тёплый, в светлой белый подсвет). Он в фоне самой заставки, цвета непрозрачные и
+         заранее смешаны с фоном: отдельный слой с анимацией прозрачности квантует почти
+         прозрачный градиент, и по краю проступает тёмное кольцо (замерено) */
+      background:radial-gradient(circle 65vmin at 50% calc(50% - 7vh),var(--a0),var(--a1) 18%,var(--a2) 36%,var(--a3) 54%,var(--a4) 72%,var(--bg) 90%) var(--bg);
+      transition:opacity .55s var(--es),visibility 0s linear .55s}
+    html[data-theme="light"] .boot{--bg:#f0f2f5;--ink:#15141f;--mute:rgba(21,20,31,.42);--track:rgba(21,20,31,.09);
+      --g1:#f9c95a;--g2:#eeab2a;--g3:#cf880f;--glow:214,138,10;--core:rgba(206,130,6,.9);--grain:.035;
+      --a0:#fcfbf8;--a1:#f9f9f7;--a2:#f6f6f6;--a3:#f3f4f6;--a4:#f1f3f5}
+    .boot--neutral{--glow:138,138,152;background:var(--bg)}
+    html[data-theme="light"] .boot--neutral{--glow:96,96,110}
+    @media (max-width:560px){.boot{--mk:92px;--cap:11.5px;--sw:84vw}}
+    @media (min-width:1800px){.boot{--mk:128px;--cap:15px}}
+    /* зерно поверх фона ломает полосы градиента */
+    .boot::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:var(--grain);
+      background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 .9 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+    .boot__core{position:relative;z-index:1;display:grid;justify-items:center;transform:translateY(-3vh)}
+    .boot__mark{position:relative;width:var(--mk);height:calc(var(--mk)*.9794)}
+    /* штрих света (анаморфот) через знак: раскрывается, знак выходит из него в резкость, штрих гаснет */
+    .boot__streak{position:absolute;left:50%;top:60%;width:var(--sw);height:2px;margin:-1px 0 0 calc(var(--sw)/-2);
+      background:linear-gradient(90deg,transparent,rgba(var(--glow),.45) 30%,var(--core) 50%,rgba(var(--glow),.45) 70%,transparent);
+      transform:scaleX(.04);opacity:0;animation:bootStreak 1.1s .02s var(--eo) forwards}
+    .boot__streak::after{content:"";position:absolute;left:20%;right:20%;top:-16px;bottom:-16px;
+      background:radial-gradient(50% 50% at 50% 50%,rgba(var(--glow),.28),transparent 72%)}
+    /* перевод фокуса: две размытые копии знака сменяются резкой, всё вместе чуть отъезжает */
+    .boot__mk{position:absolute;inset:0;transform:scale(1.2);animation:bootSettle 1.25s .04s var(--eo) forwards}
+    .boot__mk svg{position:absolute;inset:0;width:100%;height:100%;opacity:0;overflow:visible}
+    .boot__f2{filter:blur(16px);animation:bootF2 .72s .04s linear forwards}
+    .boot__f1{filter:blur(5px);animation:bootF1 .66s .18s linear forwards}
+    .boot__a{filter:drop-shadow(0 8px 18px rgba(var(--glow),.16));animation:bootIn .42s .36s var(--es) forwards}
+    /* логотип: буквы ADERVIS из фирменного logo.svg и CRM, сходятся трекингом */
+    .boot__word{display:flex;align-items:center;gap:calc(var(--cap)*.62);margin-top:calc(var(--mk)*.38)}
+    .boot__lw{display:flex}
+    .boot__l,.boot__crm{opacity:0;transform:translateX(calc((var(--i) - 3.5)*var(--cap)*.55));animation:bootTrack 1.1s .48s var(--eo) forwards}
+    .boot__l{display:block;width:calc(var(--cap)*var(--w));height:calc(var(--cap)*1.0221)}
+    .boot__l svg{display:block;width:100%;height:100%;fill:var(--ink)}
+    .boot__crm{--i:8.5;display:block;width:calc(var(--cap)*3.8489);height:calc(var(--cap)*1.0475);fill:var(--mute)}
+    /* прогресс по настоящим этапам (scaleX); при долгой загрузке по линии проходит отблеск */
+    .boot__bar{position:relative;width:calc(var(--cap)*5.4);height:2px;margin-top:calc(var(--mk)*.34);border-radius:2px;
+      background:var(--track);overflow:hidden;opacity:0;animation:bootIn .7s .6s var(--eo) forwards}
+    .boot__bar i{position:absolute;inset:0;border-radius:inherit;background:linear-gradient(90deg,rgba(var(--glow),.25),var(--g2));
       transform-origin:0 50%;transform:scaleX(var(--p,.06));transition:transform .45s var(--eo)}
-    .boot--neutral .boot__tile,.boot--neutral .boot__word{display:none}
-    .boot--neutral .boot__mark{width:40px;height:40px}
+    .boot__bar::after{content:"";position:absolute;top:0;bottom:0;left:0;width:45%;
+      background:linear-gradient(90deg,transparent,rgba(var(--glow),.9),transparent);transform:translateX(-100%);
+      animation:bootShim 2s 1.7s var(--es) infinite}
+    /* повторный запуск за сессию: без пролога, сразу собранный кадр */
+    .boot--quick .boot__streak,.boot--quick .boot__f1,.boot--quick .boot__f2{animation:none}
+    .boot--quick .boot__mk,.boot--quick .boot__l,.boot--quick .boot__crm{transform:none;animation:none;opacity:1}
+    .boot--quick .boot__a,.boot--quick .boot__bar{animation:bootIn .25s var(--es) forwards}
+    .boot--quick .boot__word{animation:bootFade2 .25s var(--es) both}
+    /* страницы клиентов (КП, бриф, тайминг): без знака ADERVIS, только линия загрузки */
+    .boot--neutral .boot__mark,.boot--neutral .boot__word{display:none}
+    .boot--neutral .boot__bar{margin-top:0;animation-delay:.05s}
+    .boot--neutral .boot__bar i{background:rgb(var(--glow))}
+    /* уход: знак уходит в расфокус и тает, приложение проявляется */
     .boot.is-out{opacity:0;visibility:hidden;pointer-events:none}
-    .boot.is-out .boot__core{transform:translateY(-2vh) scale(1.06);opacity:0}
+    .boot.is-out .boot__mk{animation:bootGrow .55s var(--es) forwards}
+    .boot.is-out .boot__a{animation:bootGone .4s var(--es) forwards}
+    .boot.is-out .boot__f1{animation:bootBlurOut .55s var(--es) forwards}
+    .boot.is-out .boot__word,.boot.is-out .boot__bar{animation:bootGone .3s var(--es) forwards}
     html.boot-on .app,html.boot-on .mobile-bottom-nav{opacity:0}
-    html.boot-reveal .app,html.boot-reveal .mobile-bottom-nav{animation:bootFade2 .5s cubic-bezier(.4,0,.2,1) both}
+    html.boot-reveal .app,html.boot-reveal .mobile-bottom-nav{animation:bootFade2 .55s cubic-bezier(.4,0,.2,1) both}
     html.boot-reveal #appContent{animation:bootRise .6s cubic-bezier(.22,1,.36,1) both}
-    @keyframes bootIn{from{opacity:0;transform:scale(.92)}to{opacity:1;transform:none}}
-    @keyframes bootFade{to{opacity:1}}
+    @keyframes bootIn{to{opacity:1}}
+    @keyframes bootGone{from{opacity:1}to{opacity:0}}
     @keyframes bootFade2{from{opacity:0}to{opacity:1}}
-    @keyframes bootScanO{to{transform:none}}
-    @keyframes bootScanI{to{transform:none}}
-    @keyframes bootBeam{0%,82%{opacity:1}100%{opacity:0}}
-    @keyframes bootSweep{to{transform:translateX(110%)}}
-    @keyframes bootSpin{to{transform:rotate(1turn)}}
-    @keyframes bootBreath{from{opacity:.65}to{opacity:1}}
+    @keyframes bootStreak{0%{opacity:0}10%{opacity:1}36%{opacity:1;transform:scaleX(1)}to{opacity:0;transform:scaleX(1.3)}}
+    @keyframes bootSettle{to{transform:none}}
+    @keyframes bootF2{0%{opacity:0}30%{opacity:.95}to{opacity:0}}
+    @keyframes bootF1{0%{opacity:0}45%{opacity:.9}to{opacity:0}}
+    @keyframes bootTrack{40%{opacity:1}to{opacity:1;transform:none}}
+    @keyframes bootShim{0%{transform:translateX(-100%)}55%,100%{transform:translateX(230%)}}
+    @keyframes bootGrow{from{transform:none}to{transform:scale(1.1)}}
+    @keyframes bootBlurOut{0%{opacity:0}35%{opacity:.8}to{opacity:0}}
     @keyframes bootRise{from{transform:translateY(10px)}to{transform:none}}
+    /* без движения: нет штриха, расфокуса и трекинга, кадр мягко проявляется и мягко уходит.
+       !important нужен, потому что style.css в этом режиме гасит длительности всех анимаций */
     @media (prefers-reduced-motion:reduce){
-      .boot::after,.boot__ring::before,.boot__tile::after,.boot__scan::after{animation:none}
-      .boot__tile,.boot__ring,.boot__word,.boot__bar,.boot__fill{animation:none;opacity:1}
-      .boot__scan,.boot__scan-in{animation:none;transform:none}
-      .boot.is-out .boot__core{transform:translateY(-2vh)}
+      .boot__streak,.boot__f1,.boot__f2,.boot__bar::after{display:none}
+      .boot__mk,.boot__l,.boot__crm{transform:none;animation:none;opacity:1}
+      .boot__mk .boot__a{animation:none;opacity:1}
+      .boot__core,.boot__bar{animation:bootFade2 .45s ease both !important}
+      .boot{transition:opacity .45s ease,visibility 0s linear .45s !important}
+      .boot.is-out .boot__mk,.boot.is-out .boot__a,.boot.is-out .boot__word,.boot.is-out .boot__bar{animation:none}
       html.boot-reveal #appContent{animation:none}
     }
   </style>
@@ -155,22 +179,27 @@
   <div class="boot" id="boot" aria-hidden="true">
     <div class="boot__core">
       <div class="boot__mark">
-        <div class="boot__ring"></div>
-        <div class="boot__tile"><div class="boot__scan"><div class="boot__scan-in"><svg class="boot__a boot__line" viewBox="330 330 1500 1500" aria-hidden="true"><path d="M1580.87,1460.95c-2.86-28.37-37.65-89.84-65.61-144.16l-348.64-683.49s-16.06-36.74-39.16-57.23c-18.59-16.48-47.44-17.06-47.44-17.06,0,0-28.35-.15-46.95,16.34-23.13,20.5-39.21,57.25-39.21,57.25l-349.04,683.71c-27.99,54.33-62.82,115.83-65.68,144.21-4.06,40.31,13.99,84.78,76.91,73.39,58.44-10.57,220.37-74.81,220.18-74.86l203.79-82.04,204.09,82.48c-.19.05,161.56,64.28,219.93,74.84,62.85,11.38,80.88-33.07,76.83-73.37h0ZM1644.09,1652.56c-34.42,22.09-86.28,31.73-117.72,27.51-88.97-11.91-211.9-62.67-211.9-62.67l-234.45-93.41-234.23,92.8s-123,50.77-212.03,62.68c-31.46,4.21-83.35-5.42-117.8-27.51-132.9-85.25-70.29-244.9-65.96-256.84,4.51-12.45,442.71-865.15,453.9-885.17,11.19-20.02,40.7-52.42,81.67-73.39,43.38-22.19,94.45-24.57,94.45-24.57,6.52.47,54.47,4.74,94.75,25.36,40.94,20.95,70.44,53.35,81.62,73.37,11.18,20.02,449.11,872.59,453.62,885.04,4.33,11.94,66.89,171.57-65.93,256.8h.01Z"/></svg></div></div><svg class="boot__a boot__fill" viewBox="330 330 1500 1500" aria-hidden="true"><path d="M1580.87,1460.95c-2.86-28.37-37.65-89.84-65.61-144.16l-348.64-683.49s-16.06-36.74-39.16-57.23c-18.59-16.48-47.44-17.06-47.44-17.06,0,0-28.35-.15-46.95,16.34-23.13,20.5-39.21,57.25-39.21,57.25l-349.04,683.71c-27.99,54.33-62.82,115.83-65.68,144.21-4.06,40.31,13.99,84.78,76.91,73.39,58.44-10.57,220.37-74.81,220.18-74.86l203.79-82.04,204.09,82.48c-.19.05,161.56,64.28,219.93,74.84,62.85,11.38,80.88-33.07,76.83-73.37h0ZM1644.09,1652.56c-34.42,22.09-86.28,31.73-117.72,27.51-88.97-11.91-211.9-62.67-211.9-62.67l-234.45-93.41-234.23,92.8s-123,50.77-212.03,62.68c-31.46,4.21-83.35-5.42-117.8-27.51-132.9-85.25-70.29-244.9-65.96-256.84,4.51-12.45,442.71-865.15,453.9-885.17,11.19-20.02,40.7-52.42,81.67-73.39,43.38-22.19,94.45-24.57,94.45-24.57,6.52.47,54.47,4.74,94.75,25.36,40.94,20.95,70.44,53.35,81.62,73.37,11.18,20.02,449.11,872.59,453.62,885.04,4.33,11.94,66.89,171.57-65.93,256.8h.01Z"/></svg></div>
+        <div class="boot__streak"></div>
+        <div class="boot__mk">
+          <svg class="boot__f2" viewBox="426 406 1308 1281"><use href="#bootMarkP" style="fill:rgb(var(--glow))"/></svg>
+          <svg class="boot__f1" viewBox="426 406 1308 1281"><use href="#bootMarkP" fill="url(#bootGold)"/></svg>
+          <svg class="boot__a" viewBox="426 406 1308 1281" fill="url(#bootGold)"><defs><linearGradient id="bootGold" gradientUnits="userSpaceOnUse" x1="700" y1="406" x2="1100" y2="1687"><stop offset="0" style="stop-color:var(--g1)"/><stop offset=".55" style="stop-color:var(--g2)"/><stop offset="1" style="stop-color:var(--g3)"/></linearGradient></defs><path id="bootMarkP" d="M1580.9 1461c-2.9-28.4-37.6-89.8-65.6-144.2l-348.6-683.5s-16.1-36.7-39.2-57.2c-18.6-16.5-47.4-17.1-47.4-17.1 0 0-28.4-.1-47 16.3-23.1 20.5-39.2 57.2-39.2 57.2l-349 683.7c-28 54.3-62.8 115.8-65.7 144.2-4.1 40.3 14 84.8 76.9 73.4 58.4-10.6 220.4-74.8 220.2-74.9l203.8-82 204.1 82.5c-.2 .1 161.6 64.3 219.9 74.8 62.9 11.4 80.9-33.1 76.8-73.4h0ZM1644.1 1652.6c-34.4 22.1-86.3 31.7-117.7 27.5-89-11.9-211.9-62.7-211.9-62.7l-234.4-93.4-234.2 92.8s-123 50.8-212 62.7c-31.5 4.2-83.3-5.4-117.8-27.5-132.9-85.2-70.3-244.9-66-256.8 4.5-12.4 442.7-865.1 453.9-885.2 11.2-20 40.7-52.4 81.7-73.4 43.4-22.2 94.5-24.6 94.5-24.6 6.5 .5 54.5 4.7 94.8 25.4 40.9 20.9 70.4 53.4 81.6 73.4 11.2 20 449.1 872.6 453.6 885 4.3 11.9 66.9 171.6-65.9 256.8h0Z"/></svg>
+        </div>
       </div>
-      <div class="boot__word">ADERVIS <b>CRM</b></div>
+      <div class="boot__word"><span class="boot__lw"><span class="boot__l" style="--i:0;--w:1.54043"><svg viewBox="1190.60 795.1 441.55 292.98"><path d="M1530 1084.9l-28.3-51.1h-184.2l-27.4 51.1h-98.5l160.6-286.6h116.5l156.3 286.6h-95.1ZM1409.6 859.7l-60.8 114.3h122.5l-61.7-114.3h0Z"/></svg></span><span class="boot__l" style="--i:1;--w:1.43159"><svg viewBox="1632.15 795.1 410.35 292.98"><path d="M2019.8 981.1c-.7 13.3-1.8 24.1-3.2 32.5-1.1 8.6-3.4 16.6-6.8 24.1-3.4 7.5-7.8 14.1-13.1 20-5.3 5.9-11.3 10.8-18.2 14.8-6.8 4-14.1 6.7-21.8 8.2-4 .9-7.9 1.6-11.8 2.1-3.9 .6-8.1 1-12.6 1.3-4.6 .3-9.6 .5-15.2 .7-5.6 .1-12.2 .2-19.9 .2h-258v-286.6h246.4c15.1 0 28.3 .4 39.6 1.3 11.3 .9 21.2 2.4 29.7 4.5 8.6 2.1 16 4.9 22.2 8.4 6.3 3.4 11.8 7.6 16.7 12.5 8 7.7 13.8 16.8 17.5 27.1 3.7 10.3 6.3 24.6 7.7 43 .6 6.6 1 14.3 1.3 23.2 .3 8.9 .4 16.8 .4 23.6 0 12.9-.4 26-1.1 39.3h0ZM1931.5 905.6c-1.6-9.4-4.6-16.9-9-22.3-4.4-5.4-10.6-9.1-18.4-10.9-7.9-1.9-18.1-2.8-30.6-2.8h-147.3v146.5h159.8c3.4 0 6.3-.1 8.6-.4 2.3-.3 4.3-.6 6.2-1.1 1.9-.4 4.1-1.1 6.6-1.9 5.1-1.7 9.4-4 12.8-6.8 3.4-2.9 6.1-7 8.1-12.4s3.4-12.3 4.3-20.6 1.3-18.6 1.3-30.9c0-14.8-.8-27-2.4-36.4h0Z"/></svg></span><span class="boot__l" style="--i:2;--w:1.25750"><svg viewBox="2042.50 795.1 360.45 292.98"><path d="M2383.6 1020v64.9h-319.6v-286.6h316.6v64.9h-230.9v49.9h217.6v56.3h-217.6v50.7h233.9Z"/></svg></span><span class="boot__l" style="--i:3;--w:1.34262"><svg viewBox="2402.95 795.1 384.85 292.98"><path d="M2763.7 955.8c-2.5 2.6-5.3 4.8-8.3 6.7-3 1.9-6.8 3.6-11.5 5.2-4.7 1.6-10.4 3-17 4.3-6.7 1.3-14.8 2.6-24.5 4.1 3.1 .3 6 .5 8.6 .7s4.4 .2 5.6 .2c14.8 .9 25.8 2.4 32.8 4.5 7 2.1 12.6 5.8 16.9 11 4.3 4.9 7.3 10.9 9.2 18.1 1.9 7.2 2.8 16.9 2.8 29.3v45.2h-88.2v-35.7c0-8.3-.8-14.8-2.4-19.6-1.6-4.7-4.3-8.5-8.3-11.4-3.4-2.3-7.5-3.8-12.4-4.5-4.8-.7-13.1-1.1-24.8-1.1h-132.9v72.2h-87v-286.6h246c10.3 0 19.2 .1 26.9 .4 7.7 .3 14.5 .9 20.5 1.7s11.3 1.9 16.1 3.2c4.7 1.3 9.2 2.9 13.5 4.9 12.6 5.7 21.8 15.3 27.6 28.8 5.8 13.4 8.8 31.3 8.8 53.6 0 30.3-6 51.9-17.9 64.8h0ZM2693.1 888.4c-1-4.5-2.9-8.4-5.8-11.5-1.7-1.7-3.5-3.1-5.3-4.1-1.9-1-4.3-1.9-7.3-2.6-3-.7-6.6-1.1-10.9-1.3-4.3-.1-9.7-.2-16.2-.2h-138.5v73.5h135.5c10.5 0 19-.4 25.4-1.3 6.4-.8 11.5-2.5 15.2-4.9 3.7-2.4 6.2-5.8 7.5-10 1.3-4.3 1.9-10 1.9-17.1 0-9.1-.5-15.9-1.5-20.5h0Z"/></svg></span><span class="boot__l" style="--i:4;--w:1.53607"><svg viewBox="2787.80 795.1 440.30 292.98"><path d="M3056.6 1084.9h-110.1l-152.5-286.6h96l112.7 216.6 115.2-216.6h96.8l-158.1 286.6h0Z"/></svg></span><span class="boot__l" style="--i:5;--w:0.42527"><svg viewBox="3228.10 795.1 121.90 292.98"><path d="M3241.6 1084.9v-286.6h87v286.6h-87Z"/></svg></span><span class="boot__l" style="--i:6;--w:1.32291"><svg viewBox="3350.00 795.1 379.20 292.98"><path d="M3475.5 906.1c1.1 .3 2.4 .6 3.6 .9 1.3 .3 3.1 .5 5.3 .6 2.3 .1 5.4 .3 9.4 .4 4 .1 9.6 .2 16.7 .2h81c2 0 5.6 .1 10.7 .2 5.1 .1 10.8 .4 17.1 .6 6.3 .3 12.4 .5 18.4 .7s10.8 .4 14.6 .7c13.7 .6 25.3 2.6 34.9 6 9.6 3.4 17.4 8.6 23.3 15.5 6 6.9 10.4 15.5 13.3 25.8 2.9 10.3 4.3 22.6 4.3 37 0 13.2-1 24.6-3 34.4s-5.3 18-9.8 24.7c-4.6 6.7-10.5 12.2-17.8 16.3-7.3 4.2-16.2 7.4-26.8 9.7-22 4.9-64 7.3-125.9 7.3-24.9 0-45.2-.1-61-.4-15.8-.3-29.1-1-39.6-2.1s-19.2-2.7-25.9-4.7c-6.7-2-13.2-4.6-19.5-7.7-17.7-8.6-26.6-30.1-26.6-64.5v-5.8c0-2.4 .1-5.2 .4-8.4h85.2c.3 10 1.3 16.8 3 20.2s5.1 6.2 10.3 8.2c3.1 1.4 10.2 2.5 21.2 3.2s23.4 1.1 37 1.1c25.1 0 45.1-.3 60-.9 14.8-.6 26.2-1.8 34-3.6 7.8-1.9 12.9-4.5 15.2-8 2.3-3.4 3.4-8.2 3.4-14.2 0-12.3-4.9-20.1-14.6-23.2-2.3-.9-4.3-1.4-6-1.7-1.7-.3-4.3-.6-7.7-.9-3.4-.3-8.3-.5-14.6-.6-6.3-.1-15-.2-26.1-.2h-78.8c-13.1 0-24.5-.2-34-.7-9.6-.4-18-1.1-25.3-2.1-7.3-1-13.6-2.3-18.9-3.9-5.3-1.6-10.2-3.5-14.8-5.8-10.3-5.4-17.9-14-22.7-25.6-4.9-11.6-7.3-27.3-7.3-47.1 0-12.9 1-24 3-33.3 2-9.3 5.1-17.3 9.4-23.9 4.3-6.6 10-12 17.1-16.1 7.1-4.2 15.8-7.5 26.1-10.1 5.7-1.4 12.2-2.6 19.5-3.6s15.7-1.9 25.3-2.6c9.6-.7 20.4-1.2 32.5-1.5 12.1-.3 26.1-.4 41.8-.4 25.1 0 45.8 .2 61.9 .7 16.1 .4 29.4 1.2 39.8 2.4 10.4 1.1 18.8 2.7 25.1 4.7 6.3 2 12 4.7 17.1 8.2 4.8 3.4 9 7.2 12.4 11.2 3.4 4 6.1 8.9 8.1 14.6s3.4 12.5 4.3 20.4c.8 7.9 1.3 17.1 1.3 27.7h-84.8c0-6.3-.7-11.3-2.1-15-1.4-3.7-4.4-6.6-9-8.6-4.6-2-11.1-3.3-19.7-3.9-8.6-.6-19.9-.9-33.8-.9-6.8 0-14.2 .1-22.1 .2-7.9 .1-15.4 .3-22.7 .4-7.3 .1-13.9 .3-19.9 .4-6 .1-10.7 .4-14.1 .7-11.7 .9-19.8 3-24.2 6.5-4.4 3.4-6.6 9.3-6.6 17.6 0 12.3 6.1 19.9 18.4 22.8v0Z"/></svg></span></span><svg class="boot__crm" viewBox="14.7 -6.8 1103.1 300.2"><path d="M339.8 169.9Q335.7 206.3 314.4 234Q293.1 261.7 258.6 277Q224 292.4 179.6 292.4Q130.5 292.4 93.7 273.7Q56.8 255 36.2 221.4Q15.7 187.9 15.7 143.3Q15.7 98.7 36.2 65.2Q56.8 31.6 93.7 12.9Q130.5-5.8 179.6-5.8Q224-5.8 258.6 9.6Q293.1 24.9 314.4 52.5Q335.7 80 339.8 116.7H274.5Q270.5 96.2 258 81.5Q245.5 66.9 225.6 58.9Q205.6 51 179.3 51Q149.1 51 127.1 62.2Q105.1 73.3 93.2 94.1Q81.4 114.9 81.4 143.3Q81.4 171.7 93.2 192.4Q105.1 213.2 127.1 224.4Q149.1 235.6 179.3 235.6Q205.6 235.6 225.6 227.9Q245.5 220.2 258 205.4Q270.5 190.6 274.5 169.9ZM434.7 127.2H545.2Q567.2 127.2 579.9 117.1Q592.6 107 592.6 89.2Q592.6 71.2 579.9 61.2Q567.2 51.2 545.2 51.2H425.5L454.6 18.2V286.6H389.7V0H553Q584.4 0 608.1 11.2Q631.7 22.5 645 42.4Q658.3 62.3 658.3 89.2Q658.3 115.4 645 135.4Q631.7 155.3 608.1 166.5Q584.4 177.7 553 177.7H434.7ZM484.4 152.5H558.5L666.8 286.6H590.7ZM1116.8 0V286.6H1055V21.8L1071.4 23L949.1 286.6H882.2L759.9 23.7L776.3 22.3V286.6H714.5V0H814.3L929.8 255.4H902L1017 0Z"/></svg></div>
       <div class="boot__bar"><i></i></div>
     </div>
   </div>
   <script>
     /* Загрузочный экран. Прогресс по настоящим этапам: разметка, скрипты, сессия, данные.
        app.js зовёт __bootSoft() (сессия есть, грузим данные) и __bootDone() (всё готово).
-       Встраивание калькулятора (?calc=, iframe) — без заставки; страницы клиентов
-       (КП, бриф, тайминг) — нейтральная, без знака ADERVIS. */
+       Встраивание калькулятора (?calc=, iframe) идёт без заставки; страницы клиентов
+       (КП, бриф, тайминг) получают нейтральную, без знака ADERVIS. Повторный запуск за
+       сессию идёт без пролога (boot--quick): сразу собранный кадр. */
     (function () {
       var el = document.getElementById('boot'), root = document.documentElement, q = location.search;
       if (!el) return;
-      /* Автотесты (navigator.webdriver) сразу жмут кнопки — заставка им мешала бы; показать её
+      /* Автотесты (navigator.webdriver) сразу жмут кнопки, заставка им мешала бы; показать её
          под Playwright можно флагом localStorage adv_boot_force=1 (для записи видео заставки). */
       var force = false; try { force = localStorage.getItem('adv_boot_force') === '1'; } catch (e) {}
       if (/[?&]calc(=|&|$)/.test(q) || window.top !== window.self || (navigator.webdriver && !force)) { el.parentNode.removeChild(el); return; }
@@ -179,7 +208,8 @@
       root.classList.add('boot-on');
       var t0 = Date.now(), seen = false, done = false, p = 0;
       try { seen = sessionStorage.getItem('adv_boot') === '1'; sessionStorage.setItem('adv_boot', '1'); } catch (e) {}
-      var MIN = pub ? 300 : (seen ? 500 : 1150);      // первый запуск — знак успевает прорисоваться
+      if (seen && !pub) el.classList.add('boot--quick');
+      var MIN = pub ? 300 : (seen ? 500 : 1150);      // первый запуск: знак успевает выйти в резкость
       function set(v) { if (v > p) { p = v; el.style.setProperty('--p', (v / 100).toFixed(3)); } }
       function finish() {
         if (done) return; done = true; set(100);
@@ -193,7 +223,7 @@
       set(14);
       window.__bootProgress = set;
       window.__bootDone = finish;
-      /* Сессия есть, данные ещё едут: не держим заставку дольше 1,6 с — дальше пусть
+      /* Сессия есть, данные ещё едут: не держим заставку дольше 1,6 с, дальше пусть
          показывает свой скелетон приложение, а не «зависшая» заставка. */
       window.__bootSoft = function () { set(82); setTimeout(finish, 1600); };
       document.addEventListener('DOMContentLoaded', function () { set(52); });
