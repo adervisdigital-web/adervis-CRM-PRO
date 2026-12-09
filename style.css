@@ -8775,6 +8775,98 @@
     /* на телефоне палец — дни выше, но не 44: семь колонок по ~46 px и так дают широкую цель */
     @media (hover: none) and (pointer: coarse) { .dp-cal { max-width: none; } .dp-day { height: 38px; } .dp-nav { width: 36px; height: 36px; } }
 
+    /* ── Свой календарь для всех <input type="date"> (enhanceDateInputs, 09.12.2026) ──
+       Родное поле спрятано и держит значение yyyy-mm-dd, видно своё «дд.мм.гггг» с кнопкой.
+       На компьютере календарь всплывает у поля, на телефоне (≤640) — шторка снизу. */
+    .dpx { position: relative; display: block; min-width: 0; }
+    .dpx > .dpx-native { position: absolute; left: 0; bottom: 0; width: 1px; height: 1px; min-height: 0; margin: 0; padding: 0; border: 0; opacity: 0; pointer-events: none; }
+    .dpx .dpx-input { padding-right: 40px; font-variant-numeric: tabular-nums; }
+    .dpx.is-touch .dpx-input { cursor: pointer; }
+    .dpx.is-open .dpx-input { border-color: rgb(var(--primary-rgb) / .6); box-shadow: 0 0 0 3px rgb(var(--primary-rgb) / .15); }
+    .dpx .dpx-input.is-bad { border-color: var(--text-danger); box-shadow: 0 0 0 3px color-mix(in srgb, var(--red) 18%, transparent); }
+    .dpx-btn { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 30px; height: 30px; display: grid; place-items: center; padding: 0;
+      border: 0; border-radius: var(--r-sm); background: transparent; color: var(--muted); cursor: pointer; transition: color var(--dur-1), background var(--dur-1); }
+    .dpx-btn:hover, .dpx.is-open .dpx-btn { color: var(--primary-text); background: rgb(var(--primary-rgb) / .1); }
+    .dpx-ic { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); display: grid; color: var(--muted); pointer-events: none; }
+    .dpx.is-open .dpx-ic { color: var(--primary-text); }
+    /* смены по датам: поле внутри компактной плашки, без своей рамки и кнопки */
+    .work-date .dpx { display: inline-block; }
+    .work-date .dpx .dpx-input { width: 92px; min-width: 0; min-height: 0; height: 30px; padding: 0 6px; border: 0; background: transparent; box-shadow: none; font-size: 12.5px; cursor: pointer; }
+    .work-date .dpx-btn, .work-date .dpx-ic { display: none; }
+
+    .dpx-pop {
+      position: fixed; z-index: calc(var(--z-modal) + 10); width: 300px; max-width: calc(100vw - 16px); padding: 12px;
+      background-color: var(--bg2); background-image: linear-gradient(var(--panel), var(--panel));
+      border: 1px solid var(--line); border-radius: var(--r-xl); box-shadow: var(--elev-3);
+      opacity: 0; transform: translateY(-6px) scale(.97); transform-origin: top left;
+      transition: opacity var(--dur-2) var(--ease-out), transform var(--dur-3) var(--ease-out);
+    }
+    .dpx-pop.is-up { transform: translateY(6px) scale(.97); transform-origin: bottom left; }
+    .dpx-pop.is-in { opacity: 1; transform: none; }
+    .dpx-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+    .dpx-title { font-family: var(--font-display); font-size: 15px; font-weight: 700; letter-spacing: -.01em; }
+    .dpx-nav { width: 32px; height: 32px; display: grid; place-items: center; padding: 0; border: 1px solid var(--line); border-radius: var(--r-md);
+      background: transparent; color: var(--text); cursor: pointer; transition: background var(--dur-1), border-color var(--dur-1); }
+    .dpx-nav svg { transform: rotate(180deg); }
+    .dpx-nav.is-next svg { transform: none; }
+    .dpx-grid { display: grid; gap: 2px; }
+    .dpx-row { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; }
+    .dpx-row > [role="gridcell"] { display: flex; justify-content: center; }
+    .dpx-wd { padding: 4px 0; text-align: center; font-size: 11px; font-weight: 700; color: var(--muted); }
+    .dpx-wd.is-wkd { opacity: .6; }
+    .dpx-day { width: 36px; height: 36px; display: grid; place-items: center; padding: 0; border: 0; border-radius: var(--r-pill);
+      background: transparent; color: var(--text); font: inherit; font-size: 13.5px; font-weight: 500; font-variant-numeric: tabular-nums; cursor: pointer;
+      transition: background var(--dur-1), color var(--dur-1), box-shadow var(--dur-1); }
+    .dpx-day:focus-visible { outline: var(--ring-w) solid var(--ring); outline-offset: 1px; }
+    .dpx-day.is-wkd { color: var(--muted); }
+    .dpx-day.is-other { opacity: .38; }
+    .dpx-day.is-today { color: var(--primary-text); font-weight: 800; box-shadow: inset 0 0 0 1.5px rgb(var(--primary-rgb) / .7); }
+    .dpx-day.is-sel { background: var(--primary); color: var(--on-color); font-weight: 800; opacity: 1; box-shadow: var(--glow-sm); }
+    .dpx-quick { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; }
+    .dpx-quick-lbl { margin-right: 2px; font-size: 12px; font-weight: 600; color: var(--muted); }
+    .dpx-chip { min-height: 30px; padding: 4px 11px; border: 1px solid var(--line); border-radius: var(--r-pill); background: transparent; color: var(--muted);
+      font: inherit; font-size: 12px; font-weight: 600; white-space: nowrap; cursor: pointer; transition: background var(--dur-1), border-color var(--dur-1), color var(--dur-1); }
+    .dpx-foot { display: flex; justify-content: space-between; gap: 8px; margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); }
+    .dpx-link { min-height: 32px; padding: 4px 10px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--primary-text);
+      font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; transition: background var(--dur-1), color var(--dur-1); }
+    .dpx-link.is-quiet { color: var(--muted); font-weight: 600; }
+    .dpx-link:disabled { opacity: .45; cursor: default; background: transparent; color: var(--muted); }
+    /* наведение — только мышью: на телефоне подсветка «залипала» на дне под пальцем */
+    @media (hover: hover) {
+      .dpx-nav:hover { background: rgb(var(--primary-rgb) / .1); border-color: rgb(var(--primary-rgb) / .45); }
+      .dpx-day:hover { background: rgb(var(--primary-rgb) / .14); }
+      .dpx-day.is-sel:hover { background: var(--primary); }
+      .dpx-chip:hover { border-color: rgb(var(--primary-rgb) / .5); color: var(--text); background: rgb(var(--primary-rgb) / .08); }
+      .dpx-link:hover { background: rgb(var(--primary-rgb) / .1); }
+      .dpx-link.is-quiet:hover { color: var(--text-danger); background: color-mix(in srgb, var(--red) 10%, transparent); }
+    }
+    /* телефон: шторка снизу во всю ширину, крупные дни и кнопки под палец */
+    .dpx-back { position: fixed; inset: 0; z-index: calc(var(--z-modal) + 9); background: rgba(0, 0, 0, .45); opacity: 0; transition: opacity var(--dur-3) var(--ease-out); }
+    .dpx-back.is-in { opacity: 1; }
+    .dpx-pop.is-sheet { left: 0; right: 0; top: auto; bottom: 0; width: auto; max-width: none; max-height: 92dvh; overflow-y: auto; overscroll-behavior: contain;
+      padding: 6px 16px calc(16px + env(safe-area-inset-bottom, 0px)); border-width: 1px 0 0; border-radius: var(--r-2xl) var(--r-2xl) 0 0;
+      opacity: 1; transform: translateY(100%); transition: transform var(--dur-3) var(--ease-out); }
+    .dpx-pop.is-sheet.is-in { transform: none; }
+    .dpx-pop.is-sheet::before { content: ""; display: block; width: 36px; height: 4px; margin: 4px auto 8px; border-radius: var(--r-pill); background: var(--line); }
+    .dpx-sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+    .dpx-sheet-title { display: grid; gap: 2px; min-width: 0; }
+    .dpx-sheet-title b { font-size: 16px; }
+    .dpx-sheet-title span { font-size: 13px; color: var(--muted); }
+    .dpx-x { flex: 0 0 auto; width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 0; border-radius: var(--r-pill); background: var(--panel2); color: var(--muted); cursor: pointer; }
+    .is-sheet .dpx-head { margin-bottom: 8px; }
+    .is-sheet .dpx-title { font-size: 17px; }
+    .is-sheet .dpx-nav { width: 44px; height: 44px; border-radius: var(--r-lg); }
+    .is-sheet .dpx-wd { font-size: 12px; }
+    .is-sheet .dpx-day { width: 44px; height: 44px; font-size: 15px; }
+    .is-sheet .dpx-quick { margin-top: 12px; }
+    .is-sheet .dpx-chip { min-height: 44px; padding: 6px 14px; font-size: 13px; flex: 1 1 auto; }
+    .is-sheet .dpx-link { min-height: 44px; padding: 6px 14px; font-size: 15px; }
+    @media (prefers-reduced-motion: reduce) {
+      .dpx-pop, .dpx-pop.is-up, .dpx-pop.is-sheet { transform: none; transition: opacity var(--dur-1) linear; }
+      .dpx-pop.is-sheet { opacity: 0; }
+      .dpx-pop.is-sheet.is-in { opacity: 1; }
+    }
+
     /* Плашка срока в шапке сделки — кнопка: открывает карточку сделки на поле дедлайна */
     .deal-deadline-pill { display: inline-flex; align-items: center; gap: 5px; font-family: inherit; line-height: 1.4; cursor: pointer; position: relative;
       transition: filter var(--dur-1), transform var(--dur-1); }
@@ -12083,6 +12175,37 @@ button.summary-adjust-row:hover { background: rgb(var(--primary-rgb) / .06); bor
   .cpr-pay { white-space: normal; }
   .cpr-track { width: 100%; }
   .cpr-go { display: none; }
+}
+
+/* ── Соцсети клиента (09.12.2026): редактор в мастере, окне и на странице клиента,
+   значки на карточке и в шапке сделки. Строк заранее нет — есть чипы сетей;
+   нажал «Telegram» — появилась одна строка: знак сети, поле, «убрать». ── */
+.soc-editor { display: grid; gap: 8px; min-width: 0; }
+.soc-label { color: var(--muted); font-size: 12px; font-weight: 600; }
+/* строки в две колонки, где места хватает (мастер, окно клиента), в узкой колонке — одна */
+.soc-rows { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 6px 10px; }
+.soc-row { position: relative; min-width: 0; }
+.soc-row .soc-input { padding-left: 38px; padding-right: 42px; }
+.soc-ic { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); display: grid; place-items: center; color: var(--primary-text); pointer-events: none; }
+.soc-del { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 30px; height: 30px; display: grid; place-items: center; padding: 0;
+  border: 0; border-radius: var(--r-sm); background: transparent; color: var(--muted); cursor: pointer; transition: background var(--dur-1), color var(--dur-1); }
+.soc-del:hover, .soc-del:focus-visible { background: color-mix(in srgb, var(--red) 14%, transparent); color: var(--text-danger); }
+.soc-add { display: flex; flex-wrap: wrap; gap: 6px; }
+.soc-chip { display: inline-flex; align-items: center; gap: 6px; min-height: var(--h-sm); padding: 5px 12px 5px 10px; border: 1px dashed color-mix(in srgb, var(--muted) 45%, transparent);
+  border-radius: var(--r-pill); background: transparent; color: var(--muted); font-size: 12.5px; font-weight: 600; white-space: nowrap; cursor: pointer;
+  transition: border-color var(--dur-1), color var(--dur-1), background var(--dur-1); }
+.soc-chip svg { flex: 0 0 auto; }
+.soc-chip:hover, .soc-chip:focus-visible { border-style: solid; border-color: rgb(var(--primary-rgb) / .55); color: var(--text); background: rgb(var(--primary-rgb) / .08); }
+.soc-chip[hidden] { display: none; }
+.client-side .soc-editor { gap: 8px; }
+/* значки соцсетей: строка внизу карточки клиента и рядом с именем клиента в шапке сделки */
+.client-card-soc { display: flex; flex-wrap: wrap; gap: 4px; margin-top: auto; }
+.deal-client-soc { display: inline-flex; align-items: center; gap: 4px; }
+.deal-client-soc .client-contact { width: 26px; height: 26px; }
+@media (hover: none) and (pointer: coarse) {
+  .soc-del::after { content: ""; position: absolute; inset: -7px; }
+  .deal-client-soc .client-contact { position: relative; }
+  .deal-client-soc .client-contact::after { content: ""; position: absolute; inset: -9px -4px; }
 }
 
 /* ── Ролик о продукте: «Тарифный план» и «Поддержка» (01.10.2026) ───────── */

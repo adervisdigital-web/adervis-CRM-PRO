@@ -606,7 +606,15 @@
         // которые не сливаются. Заодно это тот же язык, что на карточках сделок:
         // там состояние обозначено цветной точкой.
         live:     `<path d="M8 1.3a6.7 6.7 0 100 13.4A6.7 6.7 0 008 1.3zm0 1.5a5.2 5.2 0 110 10.4 5.2 5.2 0 010-10.4z"/><circle cx="8" cy="8" r="2.7"/>`,
-        archive:  `<path d="M1.6 2.2h12.8c.5 0 .9.4.9.9v1.8c0 .5-.4.9-.9.9H1.6a.9.9 0 01-.9-.9V3.1c0-.5.4-.9.9-.9zm.9 4.9h11v5.8c0 .8-.6 1.4-1.4 1.4H3.9c-.8 0-1.4-.6-1.4-1.4V7.1zm3.6 1.9v1.4h3.8V9H6.1z"/>`
+        archive:  `<path d="M1.6 2.2h12.8c.5 0 .9.4.9.9v1.8c0 .5-.4.9-.9.9H1.6a.9.9 0 01-.9-.9V3.1c0-.5.4-.9.9-.9zm.9 4.9h11v5.8c0 .8-.6 1.4-1.4 1.4H3.9c-.8 0-1.4-.6-1.4-1.4V7.1zm3.6 1.9v1.4h3.8V9H6.1z"/>`,
+        // Соцсети клиента (09.12.2026): знаки сетей, а не общие «чат» и «отправить»,
+        // иначе WhatsApp и Telegram в ряду кнопок не различить. Telegram и VK
+        // нарисованы в сетке 24 и уменьшены до 16 (transform), остальные — в 16.
+        telegram: `<path transform="scale(.6667)" d="M12 0a12 12 0 100 24 12 12 0 000-24zm4.96 7.22c.1 0 .32.02.47.14.12.1.15.23.17.33.02.09.04.3.02.47-.18 1.9-.96 6.5-1.36 8.63-.17.9-.5 1.2-.82 1.23-.7.06-1.23-.46-1.9-.9-1.06-.7-1.66-1.13-2.68-1.8-1.19-.78-.42-1.21.26-1.91.18-.18 3.25-2.98 3.31-3.23 0-.03.01-.15-.06-.21-.07-.06-.17-.04-.25-.02-.1.02-1.79 1.14-5.06 3.34-.48.33-.91.49-1.3.48-.43-.01-1.25-.24-1.87-.44-.75-.24-1.35-.37-1.3-.79.03-.22.33-.44.9-.66 3.5-1.53 5.83-2.53 7-3.02 3.33-1.38 4.02-1.62 4.47-1.63z"/>`,
+        whatsapp: `<path d="M8.2 1.2a6.6 6.6 0 110 13.2 6.5 6.5 0 01-3.1-.8L1.3 14.7l1.1-3.6A6.6 6.6 0 018.2 1.2zm0 1.3a5.3 5.3 0 00-4.5 8.1l.2.3-.6 2 2.1-.6.3.2A5.3 5.3 0 108.2 2.5z"/><path transform="translate(4.9 4.5) scale(.42)" d="M5.1 1.5c.5 0 1 .3 1.2.8l.9 2.1c.2.5.1 1-.3 1.4l-.9.9a8.4 8.4 0 003.3 3.3l.9-.9c.4-.4.9-.5 1.4-.3l2.1.9c.5.2.8.7.8 1.2v2.1c0 .8-.7 1.4-1.4 1.3C6.6 13.8 2.2 9.4 1.7 3c-.1-.7.5-1.4 1.3-1.4h2.1z"/>`,
+        vk:       `<path transform="scale(.6667)" d="M15.68 0H8.32C1.59 0 0 1.59 0 8.32v7.36C0 22.41 1.59 24 8.32 24h7.36C22.41 24 24 22.41 24 15.68V8.32C24 1.59 22.39 0 15.68 0zm3.7 17.12h-1.75c-.66 0-.86-.52-2.05-1.71-1.03-1-1.49-1.14-1.74-1.14-.36 0-.46.1-.46.6v1.57c0 .42-.13.68-1.25.68-1.85 0-3.9-1.12-5.34-3.2-2.17-3.05-2.76-5.33-2.76-5.8 0-.26.1-.5.59-.5h1.75c.44 0 .61.2.78.68.86 2.49 2.3 4.67 2.9 4.67.22 0 .32-.1.32-.66V9.72c-.07-1.19-.7-1.29-.7-1.71 0-.2.17-.41.44-.41h2.75c.37 0 .5.2.5.64v3.47c0 .37.17.5.28.5.22 0 .4-.13.81-.54 1.25-1.4 2.15-3.57 2.15-3.57.12-.26.32-.5.76-.5h1.75c.52 0 .64.28.52.65-.22 1.01-2.35 4.03-2.35 4.03-.19.3-.26.44 0 .78.18.25.8.78 1.2 1.25.75.85 1.32 1.56 1.48 2.05.17.49-.09.74-.58.74z"/>`,
+        instagram: `<path d="M5 1.6h6A3.4 3.4 0 0114.4 5v6a3.4 3.4 0 01-3.4 3.4H5A3.4 3.4 0 011.6 11V5A3.4 3.4 0 015 1.6zm0 1.3A2.1 2.1 0 002.9 5v6c0 1.16.94 2.1 2.1 2.1h6a2.1 2.1 0 002.1-2.1V5A2.1 2.1 0 0011 2.9H5zm3 2a3.1 3.1 0 110 6.2 3.1 3.1 0 010-6.2zm0 1.3a1.8 1.8 0 100 3.6 1.8 1.8 0 000-3.6zm3.35-2.25a.8.8 0 110 1.6.8.8 0 010-1.6z"/>`,
+        globe:    `<path d="M8 1.2a6.8 6.8 0 110 13.6A6.8 6.8 0 018 1.2zm-1.1 1.4a5.5 5.5 0 00-4.3 4.75h2.55c.1-1.8.7-3.5 1.75-4.75zm2.2 0c1.05 1.25 1.65 2.95 1.75 4.75h2.55A5.5 5.5 0 009.1 2.6zM8 2.85c-.95.95-1.6 2.6-1.72 4.5h3.44C9.6 5.45 8.95 3.8 8 2.85zM2.6 8.65a5.5 5.5 0 004.3 4.75c-1.05-1.25-1.65-2.95-1.75-4.75H2.6zm3.68 0c.12 1.9.77 3.55 1.72 4.5.95-.95 1.6-2.6 1.72-4.5H6.28zm4.57 0c-.1 1.8-.7 3.5-1.75 4.75a5.5 5.5 0 004.3-4.75h-2.55z"/>`
       };
       function icon(name, size) {
         const s = size || 15;
@@ -14176,6 +14184,7 @@
         } catch (e) { /* история недоступна — работаем как раньше */ }
       }
       function _closeTopLayer() {
+        if (_dpx) { _dpxClose(true); return true; }      // календарь выбора даты — поверх всего
         const sm = document.getElementById("searchModal");
         if (sm && sm.style.display === "flex") { closeSearch(); return true; }
         if (_mobileSheet) { closeMobileSheet(); return true; }
@@ -16239,6 +16248,7 @@
           name: "",
           company: "",
           phone: "",
+          socials: [],          // строки редактора соцсетей [{ type, value }], см. socialEditorHtml
           projectName: "",
           deadline: localIso(d30),
           pkgFilter: "all",
@@ -16317,11 +16327,22 @@
             const name = String(w.name || "").trim();
             if (!name) { toast("Введи имя клиента"); return; }
       if (w.phone && !validatePhone(w.phone)) { toast("Неверный формат телефона. Пример: +7 900 000-00-00"); return; }
-            const client = normalizeClient({ name, company: w.company, phone: w.phone, city: "" });
-            client.id = uid("client");
-            client.createdAt = new Date().toISOString();
-            state.clients.unshift(client);
-            w.clientId = client.id;
+            const social = socialJoin(w.socials);
+            /* «Назад» на этот шаг и снова «Далее» заводили второго такого же клиента:
+               мастер помнил только выбранный id. Теперь он правит клиента, которого
+               создал сам (досказать забытый Telegram — частый повод вернуться). */
+            const mine = w.newClientId && state.clients.find(x => x.id === w.newClientId);
+            if (mine) {
+              Object.assign(mine, { name, company: String(w.company || ""), phone: String(w.phone || ""), social, updatedAt: new Date().toISOString() });
+              w.clientId = mine.id;
+            } else {
+              const client = normalizeClient({ name, company: w.company, phone: w.phone, city: "", social });
+              client.id = uid("client");
+              client.createdAt = new Date().toISOString();
+              state.clients.unshift(client);
+              w.clientId = client.id;
+              w.newClientId = client.id;
+            }
             if (!w.projectName) w.projectName = name + ", проект";
           } else {
             if (!w.clientId) { toast("Выбери клиента"); return; }
@@ -17473,6 +17494,7 @@
             "Телефон": c.phone || "",
             "Email": c.email || "",
             "Город": c.city || "",
+            "Соцсети": socialsOf(c).map((x) => x.href || x.text).join(", "),
             "Заметки": c.note || "",
             "Сделок": projs.length,
             "Оборот": projs.filter(p => (p.crmStatus || "Лид") !== CRM_ARCHIVED).reduce((s, p) => s + (p.total || 0), 0),
@@ -17682,7 +17704,7 @@
           </div>
 
           <div class="grid four" style="margin-top:14px">
-            ${field("Дедлайн", `<input type="date" data-autosave data-scope="project" data-key="deadline" value="${escapeHtml(state.project.deadline)}">`)}
+            ${field("Дедлайн", `<input type="date" data-autosave data-scope="project" data-key="deadline" data-dp="deadline" value="${escapeHtml(state.project.deadline)}">`)}
             ${field("Менеджер", `<input data-autosave data-scope="project" data-key="manager" value="${escapeHtml(state.project.manager)}">`)}
             ${/* Скидка бывает процентом или суммой (переключается в «Итогах сметы»),
                   поэтому подпись поля — по её виду. */""}
@@ -17961,13 +17983,16 @@
           return;
         }
 
+        // Страницы по ссылке рисуются мимо bindDynamicInputs — свой календарь ставим им сами
         if (_timingId) {
           root.innerHTML = renderTimingPage();
+          enhanceDateInputs(root);
           return;
         }
 
         if (_briefAgencyId) {
           root.innerHTML = renderBriefPage();
+          enhanceDateInputs(root);
           return;
         }
 
@@ -18148,6 +18173,7 @@
         });
 
         enhanceSelects(root);
+        enhanceDateInputs(root);
       }
 
       // ── Универсальный кастом-дропдаун ─────────────────────────────────────
@@ -24670,7 +24696,7 @@
           <div class="work-dates-list">
             ${dates.map((d, i) => `
               <span class="work-date${d === just ? " is-new" : ""}">
-                <input type="date" value="${escapeHtml(d)}" onchange="app.setWorkDate('${id}',${i},this.value)" aria-label="Дата ${i + 1}">
+                <input type="date" required value="${escapeHtml(d)}" onchange="app.setWorkDate('${id}',${i},this.value)" aria-label="Дата ${i + 1}">
                 <button type="button" class="work-date-x" onclick="app.removeWorkDate('${id}',${i})" aria-label="Убрать дату ${escapeHtml(_shortDay(d))}" title="Убрать">${icon("close", 12)}</button>
               </span>`).join("")}
             <button type="button" class="btn small work-date-add" onclick="app.addWorkDate('${id}')">${icon("plus", 13)} ${escapeHtml(unit)}</button>
@@ -24907,6 +24933,253 @@
         return "";
       }
 
+      /* ─── Соцсети и мессенджеры клиента (09.12.2026, Артём: «в CRM хочу указывать
+         соц. сети, если есть, при создании сделки»).
+
+         Хранятся в старом строковом поле client.social: через запятую, ссылками без
+         https:// — «t.me/anna_par, wa.me/79123456789, vk.com/metro, metro.ru».
+         Отдельное поле-массив не заводили намеренно. Клиенты лежат в agency_state
+         одним JSON, а normalizeClient перечисляет поля поимённо: версия приложения,
+         ещё не обновившаяся на втором устройстве, при первом же сохранении выбросила
+         бы незнакомое поле, и соцсети пропали бы. Строку она сохраняет и даже
+         показывает в своём поле «Соцсети». Ссылка без протокола однозначна: по домену
+         видно сеть, а «@ник» сам по себе не отличить Telegram от Instagram.
+         SQL и миграции не нужны. В публичные страницы (КП, бриф, тайминг) клиент
+         не уходит, соцсети туда не попадают. */
+      const SOCIAL_NETS = {
+        telegram:  { label: "Telegram",  ic: "telegram",  ph: "@ник, номер или ссылка" },
+        whatsapp:  { label: "WhatsApp",  ic: "whatsapp",  ph: "Номер или ссылка" },
+        vk:        { label: "VK",        ic: "vk",        ph: "vk.com/… или ник" },
+        instagram: { label: "Instagram", ic: "instagram", ph: "@ник или ссылка" },
+        site:      { label: "Сайт",      ic: "globe",     ph: "site.ru" },
+        other:     { label: "Другое",    ic: "link",      ph: "Ссылка или контакт" },
+      };
+      const SOCIAL_ORDER = ["telegram", "whatsapp", "vk", "instagram", "site", "other"];
+      // Страница клиента в чужой сети — не «его сайт»: YouTube, Дзен, Behance…
+      const SOCIAL_OTHER_HOSTS = /(^|\.)(youtube\.com|youtu\.be|rutube\.ru|dzen\.ru|ok\.ru|tiktok\.com|behance\.net|vimeo\.com|pinterest\.[a-z]+|facebook\.com|x\.com|twitter\.com|linkedin\.com|threads\.net|max\.ru)$/;
+      const _socIntl = (d) => d.length === 11 && d[0] === "8" ? "7" + d.slice(1) : d.length === 10 && d[0] === "9" ? "7" + d : d;
+      // «+7 900 123-45-67», «8 (900) 123 45 67» → «79001234567»; не номер → ""
+      function _socPhone(s) {
+        const t = String(s || "").trim();
+        if (!/^\+?[\d\s().-]+$/.test(t)) return "";
+        const d = t.replace(/\D/g, "");
+        return d.length >= 10 && d.length <= 15 ? _socIntl(d) : "";
+      }
+      const _socFmtPhone = (d) => d.length === 11 && d[0] === "7"
+        ? `+7 ${d.slice(1, 4)} ${d.slice(4, 7)}-${d.slice(7, 9)}-${d.slice(9)}` : "+" + d;
+      // Ссылка → { type, key }: key — ссылка без протокола и «www.», как её хранит строка. Не ссылка → null.
+      function _socFromUrl(raw) {
+        const t = String(raw || "").trim();
+        if (!t || /\s/.test(t)) return null;
+        const hasProto = /^https?:\/\//i.test(t);
+        if (!hasProto && !/^[a-zа-яё0-9-]+(\.[a-zа-яё0-9-]+)*\.[a-zа-яё]{2,}([/?#:]|$)/i.test(t)) return null;
+        let u;
+        try { u = new URL(hasProto ? t : "https://" + t); } catch (e) { return null; }
+        if (!/^https?:$/.test(u.protocol) || !u.hostname.includes(".")) return null;
+        const rest = t.replace(/^https?:\/\//i, "").replace(/^(www|m|mobile)\./i, "").replace(/\/+$/, "");
+        const host = rest.split(/[/?#]/)[0].toLowerCase();
+        const tail = rest.slice(host.length);
+        if (/^(t\.me|telegram\.me|telegram\.dog)$/.test(host)) return { type: "telegram", key: "t.me" + tail };
+        if (host === "wa.me" || /(^|\.)whatsapp\.com$/.test(host)) return { type: "whatsapp", key: host + tail };
+        if (/^(vk\.com|vk\.ru|vkontakte\.ru)$/.test(host)) return { type: "vk", key: "vk.com" + tail };
+        if (/^(instagram\.com|instagr\.am)$/.test(host)) return { type: "instagram", key: "instagram.com" + tail };
+        // сайт, который открывается только по http, на https не переводим
+        return { type: SOCIAL_OTHER_HOSTS.test(host) ? "other" : "site", key: (/^http:\/\//i.test(t) ? "http://" : "") + host + tail };
+      }
+      /* Ссылка решает сама, только если это точно ссылка: с протоколом, «www.» или путём
+         через «/». Голое «par.coffee» в строке Instagram — ник с точкой, а не сайт. */
+      const _socDecisive = (s) => /^https?:\/\//i.test(s) || /^www\./i.test(s) || /^[^\s/]+\.[^\s/]+\//.test(s);
+      // Текст поля + выбранная сеть → { type, key }, пустое → null
+      function _socEntry(type, raw) {
+        const s = String(raw || "").replace(/[,;\n\r]+/g, " ").trim();
+        if (!s) return null;
+        const decisive = _socDecisive(s);
+        if (decisive) { const byUrl = _socFromUrl(s); if (byUrl) return byUrl; }
+        const nick = s.replace(/^@+/, "");
+        const phone = _socPhone(s);
+        if (type === "telegram") {
+          if (phone) return { type, key: "t.me/+" + phone };
+          if (/^[a-z0-9_]{3,32}$/i.test(nick)) return { type, key: "t.me/" + nick };
+        }
+        if (type === "whatsapp" && phone) return { type, key: "wa.me/" + phone };
+        if (type === "vk" && /^[a-z0-9_.]{2,64}$/i.test(nick)) return { type, key: "vk.com/" + nick };
+        if (type === "instagram" && /^[a-z0-9_.]{1,30}$/i.test(nick)) return { type, key: "instagram.com/" + nick };
+        if (!decisive) { const byUrl = _socFromUrl(s); if (byUrl) return byUrl; }   // голый домен: «metro.ru»
+        // «@ник» без сети — Telegram: так ник обычно и пишут
+        if ((!type || type === "other") && /^@[a-z0-9_]{3,32}$/i.test(s)) return { type: "telegram", key: "t.me/" + nick };
+        return { type: "other", key: s };
+      }
+      // client.social → [{ type, key }]
+      function socialParse(str) {
+        const out = [];
+        String(str || "").split(/[,;\n\r]+/).forEach((part) => {
+          const t = part.trim();
+          if (!t) return;
+          // «@anna vk.com/anna» без запятых делим по пробелам, только если каждый кусок — ссылка или @ник
+          const bits = t.split(/\s+/);
+          const pieces = bits.length > 1 && bits.every((b) => _socFromUrl(b) || /^@[a-z0-9_.]{2,}$/i.test(b)) ? bits : [t];
+          pieces.forEach((p) => {
+            const e = _socEntry("", p);
+            if (e && !out.some((x) => x.key.toLowerCase() === e.key.toLowerCase())) out.push(e);
+          });
+        });
+        return out;
+      }
+      // Строки редактора [{ type, value }] → client.social
+      function socialJoin(rows) {
+        const keys = [];
+        (rows || []).forEach((r) => {
+          const e = _socEntry(r.type, r.value);
+          if (e && !keys.some((k) => k.toLowerCase() === e.key.toLowerCase())) keys.push(e.key);
+        });
+        return keys.join(", ");
+      }
+      // { type, key } → { type, text, href }: text — для человека и для поля правки, href — только http(s)
+      function socialView(e) {
+        const k = String((e && e.key) || "");
+        const type = SOCIAL_NETS[e && e.type] ? e.type : "other";
+        let m, text = k;
+        if (type === "telegram" && (m = k.match(/^t\.me\/([a-z0-9_]{3,32})$/i))) text = "@" + m[1];
+        else if (type === "telegram" && (m = k.match(/^t\.me\/\+(\d{10,15})$/))) text = _socFmtPhone(m[1]);
+        else if (type === "whatsapp" && (m = k.match(/^wa\.me\/(\d{10,15})$/))) text = _socFmtPhone(m[1]);
+        else if (type === "instagram" && (m = k.match(/^instagram\.com\/([a-z0-9_.]{1,30})$/i))) text = "@" + m[1];
+        let href = "";
+        if (_socFromUrl(k)) {
+          try { const u = new URL(/^https?:\/\//i.test(k) ? k : "https://" + k); if (/^https?:$/.test(u.protocol)) href = u.href; } catch (er) { href = ""; }
+        }
+        return { type, text, href };
+      }
+      const socialsOf = (client) => socialParse(client && client.social).map(socialView);
+      // Для поиска клиента по нику: «@anna» хранится как «t.me/anna», ищут обоими способами
+      const socialSearchText = (client) => client && client.social ? client.social + " " + socialsOf(client).map((x) => x.text).join(" ") : "";
+      const _socRowsFrom = (str) => socialParse(str).map((e) => ({ type: e.type, value: socialView(e).text }));
+      // Ссылка-значок соцсети (карточка клиента, шапка сделки)
+      function socialIconLink(x, cls) {
+        const n = SOCIAL_NETS[x.type], tip = `${n.label}: ${x.text}`;
+        return `<a class="${cls}" href="${escapeHtml(x.href)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" title="${escapeHtml(tip)}" aria-label="${escapeHtml(tip)}">${icon(n.ic, 13)}</a>`;
+      }
+
+      /* Редактор соцсетей: строки «знак сети, поле, убрать» и чипы сетей, которых ещё нет.
+         Пустых полей заранее не рисуем: соцсети есть не у каждого клиента, а пять пустых
+         строк в окне только мешают. Нажал «Telegram» — появилась одна строка с курсором.
+         Вставленная ссылка другой сети сама меняет строку (vk.com в строке Telegram станет VK).
+         ctx — чьи строки: "wiz" (мастер «Новая сделка»), "cm" (окно клиента), "cl:<id>" (страница клиента). */
+      const _socCtxId = (ctx) => String(ctx).replace(/[^a-z0-9_-]/gi, "-");
+      function socialEditorHtml(ctx, rows) {
+        const safe = String(ctx).replace(/[^a-z0-9_:-]/gi, ""), cid = _socCtxId(safe);
+        const used = new Set(rows.map((r) => r.type));
+        return `
+          <div class="soc-editor" role="group" aria-labelledby="socLbl-${cid}">
+            <div class="soc-label" id="socLbl-${cid}">Соцсети и мессенджеры</div>
+            ${rows.length ? `<div class="soc-rows">${rows.map((r, i) => {
+              const n = SOCIAL_NETS[r.type] || SOCIAL_NETS.other;
+              return `<div class="soc-row" data-type="${escapeHtml(r.type)}">
+                <span class="soc-ic" title="${n.label}" aria-hidden="true">${icon(n.ic, 15)}</span>
+                <input id="soc-${cid}-${i}" class="soc-input" value="${escapeHtml(r.value)}" placeholder="${escapeHtml(n.ph)}" aria-label="${escapeHtml(n.label)}"
+                  autocomplete="off" autocapitalize="off" spellcheck="false"${r.type === "whatsapp" ? ' inputmode="tel"' : ""}
+                  oninput="app.socInput('${safe}',${i},this)" onchange="app.socCommit('${safe}',${i},this)" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur()}">
+                <button type="button" class="soc-del" onclick="app.socDel('${safe}',${i})" aria-label="Убрать ${escapeHtml(n.label)}" title="Убрать">${icon("close", 12)}</button>
+              </div>`;
+            }).join("")}</div>` : ""}
+            <div class="soc-add">
+              ${SOCIAL_ORDER.map((t) => `<button type="button" class="soc-chip" data-type="${t}"${used.has(t) && t !== "other" ? " hidden" : ""} onclick="app.socAdd('${safe}','${t}')" aria-label="Добавить ${SOCIAL_NETS[t].label}">${icon(SOCIAL_NETS[t].ic, 13)}<span>${SOCIAL_NETS[t].label}</span></button>`).join("")}
+            </div>
+          </div>`;
+      }
+      // Страница клиента правит запись сразу; добавленные, но ещё пустые строки живут здесь до ухода со страницы.
+      let _socPage = null;
+      function _socRows(ctx) {
+        if (ctx === "wiz") {
+          const w = state.wizard;
+          if (!w) return null;
+          if (!Array.isArray(w.socials)) w.socials = [];
+          return w.socials;
+        }
+        if (ctx === "cm") {
+          const m = state.clientModal;
+          if (!m) return null;
+          if (!Array.isArray(m._socials)) m._socials = _socRowsFrom(m.social);
+          return m._socials;
+        }
+        if (String(ctx).startsWith("cl:")) {
+          const id = ctx.slice(3), client = (state.clients || []).find((c) => c.id === id);
+          if (!client) return null;
+          const saved = String(client.social || "");
+          if (!_socPage || _socPage.id !== id || _socPage.saved !== saved) _socPage = { id, saved, rows: _socRowsFrom(saved) };
+          return _socPage.rows;
+        }
+        return null;
+      }
+      function _socFocus(ctx, i) {
+        const el = document.getElementById(`soc-${_socCtxId(ctx)}-${i}`);
+        if (el) el.focus();
+      }
+      function _socPersistPage(ctx) {
+        const rows = _socRows(ctx), id = String(ctx).slice(3);
+        const client = (state.clients || []).find((c) => c.id === id);
+        if (!rows || !client) return;
+        const next = socialJoin(rows);
+        if (next !== String(client.social || "")) { client.social = next; client.updatedAt = new Date().toISOString(); save(); }
+        // ссылку из поля показываем коротко («https://t.me/anna» → «@anna»), пустые добавленные строки оставляем
+        _socPage = { id, saved: String(client.social || ""), rows: _socRowsFrom(client.social).concat(rows.filter((r) => !String(r.value || "").trim())) };
+        render();
+      }
+      function socAdd(ctx, type) {
+        const rows = _socRows(ctx);
+        if (!rows || !SOCIAL_NETS[type]) return;
+        // WhatsApp почти всегда на том же номере, что и телефон: подставляем его
+        let value = "";
+        if (type === "whatsapp") {
+          const phone = ctx === "wiz" ? (state.wizard || {}).phone
+            : ctx === "cm" ? (state.clientModal || {}).phone
+            : ((state.clients || []).find((c) => "cl:" + c.id === ctx) || {}).phone;
+          if (_socPhone(phone)) value = String(phone).trim();
+        }
+        rows.push({ type, value });
+        const at = rows.length - 1;
+        if (String(ctx).startsWith("cl:")) { if (value) _socPersistPage(ctx); else render(); }
+        else if (ctx === "cm") renderModal();
+        else { save(); render(); }
+        _socFocus(ctx, at);
+      }
+      function socInput(ctx, i, el) {
+        const rows = _socRows(ctx);
+        if (!rows || !rows[i] || !el) return;
+        rows[i].value = el.value;
+        const v = String(el.value || "").trim();
+        const byUrl = _socDecisive(v) ? _socFromUrl(v) : null;
+        if (!byUrl || byUrl.type === rows[i].type) return;
+        // Перерисовки нет (каретка осталась бы в начале): меняем знак, подписи и чипы на месте
+        rows[i].type = byUrl.type;
+        const n = SOCIAL_NETS[byUrl.type], row = el.closest(".soc-row");
+        if (!row) return;
+        row.dataset.type = byUrl.type;
+        const ic = row.querySelector(".soc-ic");
+        if (ic) { ic.innerHTML = icon(n.ic, 15); ic.title = n.label; }
+        el.setAttribute("aria-label", n.label);
+        el.placeholder = n.ph;
+        const del = row.querySelector(".soc-del");
+        if (del) del.setAttribute("aria-label", "Убрать " + n.label);
+        const box = row.closest(".soc-editor");
+        if (box) {
+          const used = new Set(rows.map((r) => r.type));
+          box.querySelectorAll(".soc-chip").forEach((c) => { c.hidden = used.has(c.dataset.type) && c.dataset.type !== "other"; });
+        }
+      }
+      // Мастер и окно клиента сохраняют соцсети своей кнопкой («Далее», «Сохранить»), страница клиента — сразу
+      function socCommit(ctx) {
+        if (String(ctx).startsWith("cl:")) _socPersistPage(ctx);
+      }
+      function socDel(ctx, i) {
+        const rows = _socRows(ctx);
+        if (!rows || !rows[i]) return;
+        rows.splice(i, 1);
+        if (String(ctx).startsWith("cl:")) _socPersistPage(ctx);
+        else if (ctx === "cm") renderModal();
+        else { save(); render(); }
+        if (rows.length) _socFocus(ctx, Math.min(i, rows.length - 1));
+      }
+
       /* Подпись под именем клиента. У брендов «компания» совпадает с именем, и
          карточка называла клиента дважды подряд. Печатаем компанию, только если
          она добавляет что-то новое, иначе — город. */
@@ -24951,7 +25224,7 @@
         const moneyOf = (c) => { if (!_moneyById.has(c.id)) _moneyById.set(c.id, clientMoney(c)); return _moneyById.get(c.id); };
         const lastDealAt = (c) => (state.savedProjects || []).filter(p => p.clientId === c.id).reduce((m, p) => (p.updatedAt || p.createdAt || "") > m ? (p.updatedAt || p.createdAt || "") : m, c.createdAt || "");
         const allFilteredClients = clients
-          .filter(c => !clientQ || (c.name + c.company + c.phone + c.email).toLowerCase().includes(clientQ))
+          .filter(c => !clientQ || (c.name + c.company + c.phone + c.email + " " + socialSearchText(c)).toLowerCase().includes(clientQ))
           .filter(c => clientsSeg === "all" || (clientsSeg === "debt" ? moneyOf(c).debt > 0 : moneyOf(c).count >= 2))
           .sort(clientsSort === "paid" ? (a, b) => moneyOf(b).paid - moneyOf(a).paid
             : clientsSort === "debt" ? (a, b) => moneyOf(b).debt - moneyOf(a).debt
@@ -25161,6 +25434,10 @@
                       ${m.debt > 0 && выставлено > 0 ? `<span class="client-pay-fill" style="width:${доля}%"></span>` : ""}
                     </span>
                     ${client.note ? `<p class="client-card-note" title="${escapeHtml(client.note)}">${escapeHtml(client.note)}</p>` : ""}
+                    ${/* Соцсети — своей строкой внизу, а не к телефону и почте в шапке: там
+                          на узкой карточке имя и так режется многоточием. */""}
+                    ${(() => { const soc = socialsOf(client).filter((x) => x.href); return soc.length
+                      ? `<div class="client-card-soc no-print">${soc.slice(0, 6).map((x) => socialIconLink(x, "client-contact")).join("")}</div>` : ""; })()}
                   </article>`;
                 }).join("") : clientsEmpty()}
             </div>
@@ -25250,8 +25527,21 @@
                 </div>
                 <div class="client-hero-actions no-print">
                   ${tel ? contact("tel:" + tel, icon("phone", 13), "Позвонить", "Позвонить: " + client.phone) : ""}
-                  ${intl.length >= 10 ? contact("https://wa.me/" + intl, icon("chat", 13), "WhatsApp", "Написать в WhatsApp") : ""}
-                  ${intl.length >= 10 ? contact("https://t.me/+" + intl, icon("send", 13), "Telegram", "Написать в Telegram") : ""}
+                  ${/* Соцсети из карточки клиента (socialsOf). Свой WhatsApp и Telegram
+                        важнее догадки по номеру: ник в Telegram открывается всегда, а
+                        t.me/+номер — только если человек разрешил поиск по номеру. */""}
+                  ${(() => {
+                    const soc = socialsOf(client).filter((x) => x.href);
+                    const wa = soc.find((x) => x.type === "whatsapp"), tg = soc.find((x) => x.type === "telegram");
+                    const label = (x) => x.type === "other" ? x.text.replace(/^https?:\/\//i, "").split(/[/?#]/)[0] : SOCIAL_NETS[x.type].label;
+                    return [
+                      wa ? contact(wa.href, icon("whatsapp", 13), "WhatsApp", "Написать в WhatsApp: " + wa.text)
+                        : intl.length >= 10 ? contact("https://wa.me/" + intl, icon("whatsapp", 13), "WhatsApp", "Написать в WhatsApp") : "",
+                      tg ? contact(tg.href, icon("telegram", 13), "Telegram", "Написать в Telegram: " + tg.text)
+                        : intl.length >= 10 ? contact("https://t.me/+" + intl, icon("telegram", 13), "Telegram", "Написать в Telegram") : "",
+                      ...soc.filter((x) => x !== wa && x !== tg).map((x) => contact(x.href, icon(SOCIAL_NETS[x.type].ic, 13), escapeHtml(label(x)), `${SOCIAL_NETS[x.type].label}: ${x.text}`)),
+                    ].join("");
+                  })()}
                   ${client.email ? contact("mailto:" + client.email, icon("mail", 13), "Почта", "Написать: " + client.email) : ""}
                   <button class="btn small primary" onclick="app.startWizardForClient('${client.id}')">${icon("plus", 13)} Новая сделка</button>
                 </div>
@@ -25288,6 +25578,7 @@
                   ${field("Город", `<input value="${escapeHtml(client.city || "")}" onchange="app.updateClientField('${client.id}','city',this.value)">`)}
                   ${field("Откуда пришёл", `<input value="${escapeHtml(client.source || "")}" onchange="app.updateClientField('${client.id}','source',this.value)" placeholder="Рекомендация, Instagram…">`)}
                 </div>
+                ${socialEditorHtml("cl:" + client.id, _socRows("cl:" + client.id) || [])}
                 ${field("Заметка", `<textarea rows="3" onchange="app.updateClientField('${client.id}','note',this.value)" placeholder="Предпочтения, условия, важные детали…">${escapeHtml(client.note || "")}</textarea>`)}
                 ${(client.requisites || state.requisitesEditFor === client.id)
                   ? field("Реквизиты", `<textarea rows="3" onchange="app.updateClientField('${client.id}','requisites',this.value)">${escapeHtml(client.requisites || "")}</textarea>`)
@@ -28050,9 +28341,9 @@
                 </div>
                 ${state.gFinDatePreset === "custom" ? `
                   <div class="date-range-inputs">
-                    <input type="date" value="${escapeHtml(state.gFinDateFrom)}" onchange="app.setGFinDateFrom(this.value)" title="С">
+                    <input type="date" value="${escapeHtml(state.gFinDateFrom)}" onchange="app.setGFinDateFrom(this.value)" title="С" aria-label="Период с">
                     <span class="u-muted">–</span>
-                    <input type="date" value="${escapeHtml(state.gFinDateTo)}" onchange="app.setGFinDateTo(this.value)" title="По">
+                    <input type="date" value="${escapeHtml(state.gFinDateTo)}" onchange="app.setGFinDateTo(this.value)" title="По" aria-label="Период по">
                   </div>
                 ` : ""}
               </div>
@@ -28285,9 +28576,9 @@
               </div>
               ${state.gFinDatePreset === "custom" ? `
                 <div class="date-range-inputs">
-                  <input type="date" value="${escapeHtml(state.gFinDateFrom)}" onchange="app.setGFinDateFrom(this.value)" title="С">
+                  <input type="date" value="${escapeHtml(state.gFinDateFrom)}" onchange="app.setGFinDateFrom(this.value)" title="С" aria-label="Период с">
                   <span class="u-muted">–</span>
-                  <input type="date" value="${escapeHtml(state.gFinDateTo)}" onchange="app.setGFinDateTo(this.value)" title="По">
+                  <input type="date" value="${escapeHtml(state.gFinDateTo)}" onchange="app.setGFinDateTo(this.value)" title="По" aria-label="Период по">
                 </div>
               ` : ""}
             </div>
@@ -28855,17 +29146,18 @@
               <div class="mt-12">
                 ${field("Компания", `<input value="${escapeHtml(w.company)}" oninput="app.wizardSetField('company',this.value)" placeholder="Название компании (необязательно)">`)}
               </div>
+              <div class="mt-12">${socialEditorHtml("wiz", _socRows("wiz") || [])}</div>
             ` : (() => {
               const q = String(w.clientSearch || "").trim().toLowerCase();
               const list = q
-                ? clients.filter(c => [c.name, c.company, c.phone, c.email].filter(Boolean).join(" ").toLowerCase().includes(q))
+                ? clients.filter(c => [c.name, c.company, c.phone, c.email, socialSearchText(c)].filter(Boolean).join(" ").toLowerCase().includes(q))
                 : clients;
               return `
               ${clients.length > 4 ? `
                 <div class="client-select-search">
                   ${icon("search", 14)}
                   <input id="wzClientSearch" value="${escapeHtml(w.clientSearch || "")}" oninput="app.wizardSetSearch(this.value)"
-                    placeholder="Поиск: имя, компания, телефон" aria-label="Поиск клиента в базе">
+                    placeholder="Поиск: имя, компания, телефон, ник" aria-label="Поиск клиента в базе">
                   ${q ? `<button type="button" class="client-select-search-clear" onclick="app.wizardSetSearch('')" aria-label="Очистить поиск">${icon("close", 12)}</button>` : ""}
                 </div>` : ""}
               <div class="client-select-list">
@@ -28913,7 +29205,7 @@
               ${field("Название проекта *", `<input value="${escapeHtml(w.projectName)}" oninput="app.wizardSetField('projectName',this.value)" placeholder="Рекламный ролик для Компании">`)}
             </div>
             <div class="grid two" style="margin-top:12px">
-              ${field("Дедлайн", `<input type="date" id="wizDeadline" value="${escapeHtml(w.deadline)}" onchange="app.wizardSetField('deadline',this.value)">`)}
+              ${field("Дедлайн", `<input type="date" id="wizDeadline" data-dp="deadline" value="${escapeHtml(w.deadline)}" onchange="app.wizardSetField('deadline',this.value)">`)}
               ${field("Бюджет клиента", `<input id="wizBudget" inputmode="numeric" autocomplete="off" value="${escapeHtml(groupDigits(w.budget||""))}" oninput="app.wizardSetField('budget', app.formatAmountField(this))" placeholder="Бюджет проекта, ₽">`)}
               <p class="mini-note" style="margin:-6px 0 0">Станет суммой сделки, пока смета пустая. Когда добавите услуги, итог пересчитается по ним.</p>
             </div>
@@ -29120,6 +29412,12 @@
                 <div id="dealBarSwitcher">${renderDealSwitcherButtonHtml()}</div>
                 <div class="deal-chips">
                 ${state.project.client ? `<span class="badge" style="font-size:12px">${escapeHtml(state.project.client)}</span>` : ""}
+                ${/* Написать клиенту — прямо из сделки: его мессенджеры и страницы рядом с именем */""}
+                ${(() => {
+                  const cl = state.project.clientId && (state.clients || []).find((c) => c.id === state.project.clientId);
+                  const soc = cl ? socialsOf(cl).filter((x) => x.href).slice(0, 3) : [];
+                  return soc.length ? `<span class="deal-client-soc">${soc.map((x) => socialIconLink(x, "client-contact")).join("")}</span>` : "";
+                })()}
                 ${/* Пустая смета: считать маржу не из чего, а капсула всё равно
                       писала «0% маржа» — и в шапке, и в «Итогах» ниже, то есть
                       дважды утверждала то, чего не знает. Тот же класс, что и
@@ -32952,15 +33250,16 @@ grant execute on function update_telegram_recipients(uuid, jsonb) to authenticat
          КЛИЕНТ MODAL
       ═══════════════════════════════════════════════════════ */
       function openClientModal(clientId) {
+        // _socials — строки редактора соцсетей; в запись клиента уходят строкой social при сохранении
         if (!clientId) {
-          state.clientModal = { id: "", name: "", company: "", phone: "", email: "", city: "", status: "new", note: "" };
+          state.clientModal = { id: "", name: "", company: "", phone: "", email: "", city: "", social: "", status: "new", note: "", _socials: [] };
           _armDirtyCheck(state.clientModal);
           renderModal();
           return;
         }
         const client = (state.clients || []).find(c => c.id === clientId);
         if (!client) return;
-        state.clientModal = { ...client };
+        state.clientModal = { ...client, _socials: _socRowsFrom(client.social) };
         _armDirtyCheck(state.clientModal);
         renderModal();
       }
@@ -32980,6 +33279,7 @@ grant execute on function update_telegram_recipients(uuid, jsonb) to authenticat
      toast("Неверный формат телефона. Пример: +7 900 000-00-00");
           return;
         }
+        if (Array.isArray(m._socials)) m.social = socialJoin(m._socials);
         if (!m.id) {
           // Detect duplicates by phone or email before creating
           const phone = (m.phone || "").replace(/\D/g, "");
@@ -33052,15 +33352,15 @@ grant execute on function update_telegram_recipients(uuid, jsonb) to authenticat
                 ${field("Телефон", `<input value="${escapeHtml(m.phone || "")}" onfocus="app.maskPhoneFocus(this)" oninput="app.maskPhoneInput(this);app.setClientModalField('phone',this.value)" onblur="app.checkPhoneField(this)" placeholder="+7 900 000-00-00">`)}
                 ${field("Email", `<input value="${escapeHtml(m.email || "")}" oninput="app.setClientModalField('email',this.value)" placeholder="mail@...">`)}
                 ${field("Город", `<input value="${escapeHtml(m.city || "")}" oninput="app.setClientModalField('city',this.value)">`)}
-                ${field("Соцсети / мессенджеры", `<input value="${escapeHtml(m.social || "")}" oninput="app.setClientModalField('social',this.value)" placeholder="@telegram, vk.com/…, сайт">`)}
                 ${field("Статус", `<select onchange="app.setClientModalField('status',this.value)">
                   ${["new","active","vip","paused","lost"].map(s => `<option value="${s}" ${m.status === s ? "selected" : ""}>${{new:"Новый",active:"Активный",vip:"VIP",paused:"Пауза",lost:"Потерян"}[s]}</option>`).join("")}
                 </select>`)}
               </div>
+              <div style="margin-bottom:14px">${socialEditorHtml("cm", _socRows("cm") || [])}</div>
               ${m._projectId ? `
               <div style="background:rgb(var(--primary-rgb) / .06);border:1px solid rgb(var(--primary-rgb) / .2);border-radius:12px;padding:14px 16px;margin-bottom:14px">
                 <div style="font-size:12px;font-weight:800;color:var(--primary-text);margin-bottom:10px"> Дедлайн проекта</div>
-                <input type="date" value="${escapeHtml(m._projectDeadline||"")}"
+                <input type="date" value="${escapeHtml(m._projectDeadline||"")}" data-dp="deadline" aria-label="Дедлайн проекта"
                   oninput="app.setClientModalField('_projectDeadline',this.value)"
                   style="width:100%;border-radius:10px;border:1px solid var(--line);background:var(--input);color:var(--text);padding:10px 12px;font-size:14px">
               </div>` : ""}
@@ -33466,6 +33766,377 @@ grant execute on function update_telegram_recipients(uuid, jsonb) to authenticat
         dpPick(key, localIso(d));
       }
 
+      /* ─── Свой календарь для ВСЕХ полей <input type="date"> (09.12.2026, Артём: «сделать
+         красивый календарь»). Системный календарь Chrome серый и выбивается из тёмной
+         темы, а на телефоне у каждой ОС свой.
+
+         Поля по местам не переписаны. enhanceDateInputs (зовётся из bindDynamicInputs после
+         каждой отрисовки, как enhanceSelects) прячет родной input и ставит рядом своё поле
+         «дд.мм.гггг» с кнопкой календаря. Родной остаётся держателем значения: в нём, как и
+         раньше, yyyy-mm-dd, а его onchange, oninput и data-autosave срабатывают как раньше:
+         выбор и ввод шлют ему события input и change. Новое поле type="date" станет таким же само.
+
+         Дату можно набрать с клавиатуры: точки встают сами («24072026» → «24.07.2026»),
+         понятны и «24.7.26», «24.07», «2026-07-24». Полная дата уходит сразу, как у родного
+         поля. На компьютере календарь всплывает у поля и не вылезает за край окна, на
+         телефоне выезжает шторкой снизу с крупными днями, а клавиатуру поле не вызывает.
+         В календаре: стрелки, Home/End, PageUp/PageDown (с Shift — год), Enter, Esc.
+         У дедлайнов (data-dp="deadline") — быстрые сроки. Появление — только transform и opacity. */
+      const _dpxFmt = (iso) => /^\d{4}-\d{2}-\d{2}$/.test(String(iso || "")) ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}` : "";
+      // «24.07.2026», «24.7.26», «24072026», «24.07», «2026-07-24» → yyyy-mm-dd; пусто → ""; не дата → null
+      function _dpxParse(text) {
+        const s = String(text || "").trim();
+        if (!s) return "";
+        let r, y, m, d;
+        if ((r = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/))) { y = r[1]; m = r[2]; d = r[3]; }
+        else if ((r = s.match(/^(\d{1,2})[./\s-](\d{1,2})(?:[./\s-](\d{2}|\d{4}))?$/))) { d = r[1]; m = r[2]; y = r[3]; }
+        else if ((r = s.match(/^(\d{2})(\d{2})(\d{4})$/))) { d = r[1]; m = r[2]; y = r[3]; }
+        else return null;
+        y = y === undefined ? new Date().getFullYear() : Number(y);
+        if (y < 100) y += 2000;
+        m = Number(m); d = Number(d);
+        const dt = new Date(y, m - 1, d);
+        if (y < 1900 || y > 2200 || dt.getFullYear() !== y || dt.getMonth() !== m - 1 || dt.getDate() !== d) return null;
+        return localIso(dt);
+      }
+      // Чьё это поле: по нему календарь находит поле заново, если экран перерисовался
+      function _dpxSig(n) {
+        return n.id || [n.dataset.scope, n.dataset.key, n.dataset.id].filter(Boolean).join("|")
+          || n.getAttribute("onchange") || n.getAttribute("oninput") || n.getAttribute("aria-label") || n.getAttribute("title") || "date";
+      }
+      const _dpxTouch = () => !!(window.matchMedia && window.matchMedia("(hover: none) and (pointer: coarse)").matches);
+      const _dpxSheetMode = () => !!(window.matchMedia && window.matchMedia("(max-width: 640px)").matches);
+      let _dpx = null;          // открытый календарь: { p, n, wrap, el, back, sig, month, focus, sheet, quick, name }
+      let _dpxRefocus = null;   // { sig, at } — вернуть курсор в поле, если выбор перерисовал экран
+
+      function enhanceDateInputs(root) {
+        const touch = _dpxTouch(), seen = {};
+        (root || document).querySelectorAll('input[type="date"]:not(.dpx-native)').forEach((n) => {
+          const ownCls = n.className;      // классы места (.input на брифе) — новому полю, чтобы выглядело как соседи
+          n.classList.add("dpx-native");
+          let sig = _dpxSig(n);
+          seen[sig] = (seen[sig] || 0) + 1;
+          if (seen[sig] > 1) sig += "#" + seen[sig];
+          const lab = n.id ? document.querySelector(`label[for="${CSS.escape(n.id)}"]`) : null;
+          const name = (lab && lab.textContent.trim()) || n.getAttribute("aria-label") || n.getAttribute("title") || "Дата";
+          const wrap = document.createElement("span");
+          wrap.className = "dpx" + (touch ? " is-touch" : "");
+          n.parentNode.insertBefore(wrap, n);
+          wrap.appendChild(n);
+          // родное поле — только держатель значения: из обхода табом и от читалки уходит
+          n.tabIndex = -1;
+          n.setAttribute("aria-hidden", "true");
+          const p = document.createElement("input");
+          p.type = "text";
+          p.className = ("dpx-input " + ownCls).trim();
+          if (n.id) { p.id = n.id + "-dpx"; if (lab) lab.htmlFor = p.id; }
+          if (!lab) p.setAttribute("aria-label", name);
+          if (n.title) p.title = n.title;
+          p.value = _dpxFmt(n.value);
+          p.placeholder = "дд.мм.гггг";
+          p.autocomplete = "off";
+          p.spellcheck = false;
+          p.maxLength = 10;
+          p.setAttribute("aria-haspopup", "dialog");
+          p.setAttribute("aria-expanded", "false");
+          p.dataset.dpxSig = sig;
+          p._dpxNative = n;
+          p._dpxName = name;
+          p._dpxLocked = n.disabled || n.readOnly;
+          if (n.disabled) p.disabled = true;
+          // на телефоне дату выбирают в шторке: поле не вызывает клавиатуру
+          if (touch || n.readOnly) { p.readOnly = true; p.inputMode = "none"; } else p.inputMode = "numeric";
+          wrap.appendChild(p);
+          if (touch) {
+            wrap.insertAdjacentHTML("beforeend", `<span class="dpx-ic" aria-hidden="true">${icon("calendar", 15)}</span>`);
+          } else {
+            const b = document.createElement("button");
+            b.type = "button";
+            b.className = "dpx-btn";
+            b.tabIndex = -1;           // с клавиатуры календарь открывает ↓ в самом поле
+            b.setAttribute("aria-label", "Открыть календарь");
+            b.title = "Календарь";
+            b.innerHTML = icon("calendar", 15);
+            if (p.disabled) b.disabled = true;
+            b.addEventListener("mousedown", (e) => e.preventDefault());   // курсор остаётся в поле
+            b.addEventListener("click", (e) => {
+              e.preventDefault();
+              if (_dpx && _dpx.p === p) { _dpxClose(false); return; }
+              p.focus({ preventScroll: true });
+              _dpxOpen(p, false);
+            });
+            wrap.appendChild(b);
+          }
+          p.addEventListener("click", () => _dpxOpen(p, touch));
+          p.addEventListener("keydown", (e) => _dpxFieldKey(p, e));
+          p.addEventListener("input", (e) => _dpxFieldInput(p, e));
+          p.addEventListener("blur", (e) => {
+            if (!p.isConnected) return;                                   // поле убрала перерисовка
+            if (_dpx && _dpx.el && e.relatedTarget && _dpx.el.contains(e.relatedTarget)) return;   // ушли в календарь
+            _dpxCommitText(p, false);
+          });
+          if (_dpxRefocus && _dpxRefocus.sig === sig && Date.now() - _dpxRefocus.at < 1500) {
+            _dpxRefocus = null;
+            p.focus({ preventScroll: true });
+            try { p.setSelectionRange(p.value.length, p.value.length); } catch (e) { /* поле только для чтения */ }
+          }
+        });
+        // Экран перерисовался при открытом календаре — держим его у нового поля, а не бросаем
+        if (_dpx && !_dpx.p.isConnected) {
+          const np = document.querySelector(`.dpx-input[data-dpx-sig="${CSS.escape(_dpx.sig)}"]`);
+          if (!np) { _dpxClose(false); return; }
+          _dpx.p = np; _dpx.n = np._dpxNative; _dpx.wrap = np.parentNode;
+          np.setAttribute("aria-expanded", "true");
+          _dpx.wrap.classList.add("is-open");
+          _dpxDraw();
+          _dpxPlace();
+        }
+      }
+
+      // Значение в родное поле и его события — дальше всё как было с системным календарём
+      function _dpxCommit(p, iso, keepFocus) {
+        const n = p._dpxNative;
+        if (!n || p._dpxLocked) return;
+        if (n.value !== iso) {
+          if (keepFocus) _dpxRefocus = { sig: p.dataset.dpxSig, at: Date.now() };
+          n.value = iso;
+          n.dispatchEvent(new Event("input", { bubbles: true }));
+          n.dispatchEvent(new Event("change", { bubbles: true }));
+        }
+        if (p.isConnected) { _dpxRefocus = null; p.value = _dpxFmt(n.value); }
+        if (_dpx && _dpx.n === n) { if (iso) { _dpx.month = iso.slice(0, 7); _dpx.focus = iso; } _dpxDraw(); }
+      }
+      function _dpxCommitText(p, keepFocus) {
+        const n = p._dpxNative;
+        if (!n || p._dpxLocked) return;
+        const iso = _dpxParse(p.value);
+        if (iso === null) {
+          // не дата — возвращаем прежнее значение и коротко подсвечиваем поле
+          p.value = _dpxFmt(n.value);
+          p.classList.add("is-bad");
+          setTimeout(() => p.classList.remove("is-bad"), 900);
+          return;
+        }
+        if (iso !== n.value) _dpxCommit(p, iso, keepFocus);
+        else p.value = _dpxFmt(n.value);
+      }
+      // Набор с клавиатуры: точки встают сами, пока курсор в конце и человек пишет цифры
+      function _dpxFieldInput(p, e) {
+        const v = p.value;
+        const deleting = e && /^delete/.test(e.inputType || "");
+        if (!deleting && /^[\d.]*$/.test(v) && [...v].every((ch, i) => ch !== "." || i === 2 || i === 5)
+            && p.selectionStart === v.length) {
+          const dg = v.replace(/\D/g, "").slice(0, 8);
+          let out = dg.slice(0, 2);
+          if (dg.length > 2) out += "." + dg.slice(2, 4);
+          if (dg.length > 4) out += "." + dg.slice(4);
+          if (/\.$/.test(v) && (dg.length === 2 || dg.length === 4)) out += ".";
+          if (out !== v) { p.value = out; p.setSelectionRange(out.length, out.length); }
+        }
+        const iso = _dpxParse(p.value);
+        if (iso && p.value.length === 10) { _dpxCommit(p, iso, true); return; }   // полная дата — сразу, как у системного поля
+        if (iso && _dpx && _dpx.p === p) { _dpx.month = iso.slice(0, 7); _dpx.focus = iso; _dpxDraw(); }
+      }
+      function _dpxFieldKey(p, e) {
+        const open = _dpx && _dpx.p === p;
+        if (e.key === "ArrowDown" || (e.altKey && e.key === "ArrowUp")) {
+          if (p._dpxLocked) return;
+          e.preventDefault();
+          if (open) _dpxFocusDay(); else _dpxOpen(p, true);
+        } else if (e.key === "Escape" && open) {
+          e.preventDefault(); e.stopPropagation();       // закрываем календарь, а не окно под ним
+          _dpxClose(false);
+        } else if (e.key === "Enter") {
+          e.preventDefault();
+          if (open) _dpxClose(false);
+          _dpxCommitText(p, true);
+        } else if (e.key === "Tab" && open) {
+          _dpxClose(false);
+        }
+      }
+
+      function _dpxOpen(p, focusGrid) {
+        if (!p || p._dpxLocked) return;
+        if (_dpx && _dpx.p === p) { if (focusGrid) _dpxFocusDay(); return; }
+        _dpxClose(false);
+        const n = p._dpxNative, val = n.value, typed = _dpxParse(p.value), start = typed || val || todayIso();
+        const sheet = _dpxSheetMode();
+        const el = document.createElement("div");
+        el.className = "dpx-pop" + (sheet ? " is-sheet" : "");
+        el.setAttribute("role", "dialog");
+        if (sheet) el.setAttribute("aria-modal", "true");
+        el.setAttribute("aria-label", "Выбор даты: " + p._dpxName);
+        el.addEventListener("click", _dpxClick);
+        el.addEventListener("keydown", _dpxKey);
+        // мышью по календарю — курсор остаётся в поле, можно дальше печатать
+        el.addEventListener("mousedown", (e) => { if (document.activeElement === p) e.preventDefault(); });
+        let back = null;
+        if (sheet) {
+          back = document.createElement("div");
+          back.className = "dpx-back";
+          back.addEventListener("click", () => _dpxClose(true));
+          document.body.appendChild(back);
+        }
+        document.body.appendChild(el);
+        _dpx = { p, n, wrap: p.parentNode, el, back, sig: p.dataset.dpxSig, month: start.slice(0, 7), focus: start,
+          sheet, quick: n.dataset.dp === "deadline", name: p._dpxName, required: !!n.required };
+        p.setAttribute("aria-expanded", "true");
+        _dpx.wrap.classList.add("is-open");
+        _dpxDraw();
+        _dpxPlace();
+        requestAnimationFrame(() => { el.classList.add("is-in"); if (back) back.classList.add("is-in"); });
+        if (focusGrid || sheet) _dpxFocusDay();
+      }
+      function _dpxClose(returnFocus) {
+        const s = _dpx;
+        if (!s) return;
+        _dpx = null;
+        s.p.setAttribute("aria-expanded", "false");
+        if (s.wrap) s.wrap.classList.remove("is-open");
+        s.el.classList.remove("is-in");
+        s.el.style.pointerEvents = "none";
+        if (s.back) { s.back.classList.remove("is-in"); s.back.style.pointerEvents = "none"; }
+        setTimeout(() => { s.el.remove(); if (s.back) s.back.remove(); }, 200);
+        if (returnFocus && s.p.isConnected) s.p.focus({ preventScroll: true });
+      }
+      function _dpxFocusDay() {
+        if (!_dpx) return;
+        const b = _dpx.el.querySelector(".dpx-day[tabindex='0']");
+        if (b) b.focus({ preventScroll: true });
+      }
+      function _dpxDraw() {
+        const s = _dpx;
+        if (!s) return;
+        const act = document.activeElement, el = s.el;
+        const keep = act && el.contains(act) ? (act.dataset.iso ? "day" : act.dataset.dpxNav ? `[data-dpx-nav="${act.dataset.dpxNav}"]` : "") : "";
+        const [y, mo] = s.month.split("-").map(Number);
+        const val = s.n.value, todayI = todayIso();
+        const first = new Date(y, mo - 1, 1), shift = (first.getDay() + 6) % 7;
+        const weeks = Math.ceil((shift + new Date(y, mo, 0).getDate()) / 7);       // 4–6 недель, без пустого хвоста
+        const cells = Array.from({ length: weeks * 7 }, (_, i) => new Date(y, mo - 1, 1 - shift + i));
+        const inMonth = (iso) => iso && iso.slice(0, 7) === s.month;
+        if (!inMonth(s.focus)) s.focus = inMonth(val) ? val : inMonth(todayI) ? todayI : localIso(first);
+        const words = (iso) => { const d = _dpDate(iso); return `${DP_WD[(d.getDay() + 6) % 7]}, ${d.getDate()} ${DP_MONTHS_GEN[d.getMonth()]} ${d.getFullYear()}`; };
+        const rows = [];
+        for (let w = 0; w < weeks; w++) rows.push(cells.slice(w * 7, w * 7 + 7));
+        el.innerHTML = `
+          ${s.sheet ? `<div class="dpx-sheet-head">
+            <div class="dpx-sheet-title"><b>${escapeHtml(s.name)}</b><span>${val ? `${escapeHtml(words(val))} · ${_dpRel(val)}` : "Дата не выбрана"}</span></div>
+            <button type="button" class="dpx-x" data-dpx-close aria-label="Закрыть">${icon("close", 14)}</button>
+          </div>` : ""}
+          <div class="dpx-head">
+            <button type="button" class="dpx-nav" data-dpx-nav="-1" aria-label="Предыдущий месяц">${icon("chevron", 14)}</button>
+            <b class="dpx-title" id="dpxTitle" aria-live="polite">${DP_MONTHS[mo - 1]} ${y}</b>
+            <button type="button" class="dpx-nav is-next" data-dpx-nav="1" aria-label="Следующий месяц">${icon("chevron", 14)}</button>
+          </div>
+          <div class="dpx-grid" role="grid" aria-labelledby="dpxTitle">
+            <div class="dpx-row" role="row">${DP_WD.map((w, i) => `<span class="dpx-wd${i > 4 ? " is-wkd" : ""}" role="columnheader" aria-label="${DP_WD_FULL[(i + 1) % 7]}">${w}</span>`).join("")}</div>
+            ${rows.map((r) => `<div class="dpx-row" role="row">${r.map((d) => {
+              const iso = localIso(d), wd = (d.getDay() + 6) % 7;
+              const cls = ["dpx-day", d.getMonth() !== mo - 1 && "is-other", wd > 4 && "is-wkd", iso === todayI && "is-today", iso === val && "is-sel"].filter(Boolean).join(" ");
+              return `<span role="gridcell" aria-selected="${iso === val}"><button type="button" class="${cls}" data-iso="${iso}" tabindex="${iso === s.focus ? 0 : -1}"
+                aria-label="${d.getDate()} ${DP_MONTHS_GEN[d.getMonth()]} ${d.getFullYear()}, ${DP_WD_FULL[d.getDay()]}${iso === todayI ? ", сегодня" : ""}"${iso === todayI ? ' aria-current="date"' : ""}>${d.getDate()}</button></span>`;
+            }).join("")}</div>`).join("")}
+          </div>
+          ${s.quick ? `<div class="dpx-quick" role="group" aria-label="Срок от сегодня"><span class="dpx-quick-lbl" aria-hidden="true">Через</span>${[["неделю", 7, "Через неделю"], ["2 недели", 14, "Через 2 недели"], ["месяц", "m", "Через месяц"]].map(([t, q, full]) =>
+            `<button type="button" class="dpx-chip" data-dpx-quick="${q}" aria-label="${full}">${t}</button>`).join("")}</div>` : ""}
+          <div class="dpx-foot">
+            <button type="button" class="dpx-link" data-dpx-today>Сегодня</button>
+            ${s.required ? "" : `<button type="button" class="dpx-link is-quiet" data-dpx-clear${val ? "" : " disabled"}>Очистить</button>`}
+          </div>`;
+        if (keep === "day") _dpxFocusDay();
+        else if (keep) { const b = el.querySelector(keep); if (b) b.focus({ preventScroll: true }); }
+      }
+      // У поля: снизу, если влезает, иначе сверху; по краям окна — не меньше 8 px
+      function _dpxPlace() {
+        const s = _dpx;
+        if (!s || s.sheet) return;
+        const r = s.wrap.getBoundingClientRect(), el = s.el;
+        const W = el.offsetWidth, H = el.offsetHeight, vw = window.innerWidth, vh = window.innerHeight;
+        if (r.bottom < 0 || r.top > vh) { _dpxClose(false); return; }      // поле уехало за экран
+        const left = Math.max(8, Math.min(r.left, vw - W - 8));
+        const below = r.bottom + 6, above = r.top - 6 - H;
+        const up = below + H > vh - 8 && above >= 8;
+        el.style.left = Math.round(left) + "px";
+        el.style.top = Math.round(Math.max(8, up ? above : Math.min(below, vh - H - 8))) + "px";
+        el.classList.toggle("is-up", up);
+      }
+      function _dpxPick(iso) {
+        const s = _dpx;
+        if (!s) return;
+        const p = s.p;
+        _dpxClose(false);
+        _dpxCommit(p, iso, true);
+        if (p.isConnected) p.focus({ preventScroll: true });
+      }
+      function _dpxShiftMonth(k) {
+        const s = _dpx;
+        if (!s) return;
+        const [y, mo] = s.month.split("-").map(Number);
+        s.month = localIso(new Date(y, mo - 1 + k, 1)).slice(0, 7);
+        _dpxDraw();
+        _dpxPlace();
+      }
+      function _dpxClick(e) {
+        const s = _dpx;
+        const b = e.target.closest && e.target.closest("button");
+        if (!s || !b || !s.el.contains(b) || b.disabled) return;
+        if (b.dataset.iso) return _dpxPick(b.dataset.iso);
+        if (b.dataset.dpxNav) return _dpxShiftMonth(Number(b.dataset.dpxNav));
+        if (b.dataset.dpxQuick) {
+          const d = new Date(); d.setHours(0, 0, 0, 0);
+          if (b.dataset.dpxQuick === "m") d.setMonth(d.getMonth() + 1); else d.setDate(d.getDate() + Number(b.dataset.dpxQuick));
+          return _dpxPick(localIso(d));
+        }
+        if (b.hasAttribute("data-dpx-today")) return _dpxPick(todayIso());
+        if (b.hasAttribute("data-dpx-clear")) return _dpxPick("");
+        if (b.hasAttribute("data-dpx-close")) _dpxClose(true);
+      }
+      function _dpxKey(e) {
+        const s = _dpx;
+        if (!s) return;
+        if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); _dpxClose(true); return; }
+        if (e.key === "Tab") {
+          // фокус ходит по кругу внутри календаря, как в окне
+          const items = [...s.el.querySelectorAll("button:not([disabled])")].filter((x) => x.tabIndex !== -1);
+          if (!items.length) return;
+          const i = items.indexOf(document.activeElement);
+          if (e.shiftKey && i <= 0) { e.preventDefault(); items[items.length - 1].focus(); }
+          else if (!e.shiftKey && i === items.length - 1) { e.preventDefault(); items[0].focus(); }
+          return;
+        }
+        const day = e.target.closest && e.target.closest(".dpx-day");
+        if (!day) return;
+        const d = _dpDate(day.dataset.iso);
+        let nd = null;
+        const addMonths = (k) => { const t = new Date(d.getFullYear(), d.getMonth() + k, 1); t.setDate(Math.min(d.getDate(), new Date(t.getFullYear(), t.getMonth() + 1, 0).getDate())); return t; };
+        if (e.key === "ArrowLeft") nd = new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1);
+        else if (e.key === "ArrowRight") nd = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1);
+        else if (e.key === "ArrowUp") nd = new Date(d.getFullYear(), d.getMonth(), d.getDate() - 7);
+        else if (e.key === "ArrowDown") nd = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 7);
+        else if (e.key === "Home") nd = new Date(d.getFullYear(), d.getMonth(), d.getDate() - (d.getDay() + 6) % 7);
+        else if (e.key === "End") nd = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 6 - (d.getDay() + 6) % 7);
+        else if (e.key === "PageUp") nd = addMonths(e.shiftKey ? -12 : -1);
+        else if (e.key === "PageDown") nd = addMonths(e.shiftKey ? 12 : 1);
+        if (!nd) return;
+        e.preventDefault();
+        s.focus = localIso(nd);
+        s.month = s.focus.slice(0, 7);
+        _dpxDraw();
+        _dpxPlace();
+        _dpxFocusDay();
+      }
+      // Клик мимо календаря и поля — закрыть; прокрутка — держаться у поля; смена размера окна — закрыть
+      document.addEventListener("pointerdown", (e) => {
+        if (_dpx && !_dpx.el.contains(e.target) && !(_dpx.wrap && _dpx.wrap.contains(e.target)) && !(_dpx.back && _dpx.back === e.target)) _dpxClose(false);
+      }, true);
+      let _dpxScrollRaf = 0;
+      document.addEventListener("scroll", (e) => {
+        if (!_dpx || _dpx.sheet || _dpx.el.contains(e.target) || _dpxScrollRaf) return;
+        _dpxScrollRaf = requestAnimationFrame(() => { _dpxScrollRaf = 0; _dpxPlace(); });
+      }, true);
+      window.addEventListener("resize", () => { if (_dpx && _dpx.sheet !== _dpxSheetMode()) _dpxClose(false); else _dpxPlace(); });
+
       // focus === "deadline" — с плашки срока в шапке сделки: календарь сразу открыт
       function openDealModal(projectId, focus) {
         const project = (state.savedProjects || []).find(p => p.id === projectId);
@@ -33855,7 +34526,7 @@ grant execute on function update_telegram_recipients(uuid, jsonb) to authenticat
                 ${field("Приоритет", `<select onchange="app.setTaskModalField('priority',this.value)">
                   ${PRIORITIES.map(s => `<option value="${s}" ${m.priority===s?"selected":""}>${s}</option>`).join("")}
                 </select>`)}
-                ${field("Дедлайн", `<input type="date" value="${escapeHtml(m.deadline||"")}" onchange="app.setTaskModalField('deadline',this.value)">`)}
+                ${field("Дедлайн", `<input type="date" data-dp="deadline" value="${escapeHtml(m.deadline||"")}" onchange="app.setTaskModalField('deadline',this.value)">`)}
                 ${field("Ответственный", `<input value="${escapeHtml(m.assignee||"")}" oninput="app.setTaskModalField('assignee',this.value)" placeholder="Имя...">`)}
               </div>
               <div class="field" style="margin-bottom:12px">
@@ -36196,6 +36867,14 @@ Email: _____________________              Email: _____________________
         closeClientModal,
         setClientModalField,
         saveClientModal,
+        // соцсети клиента: редактор и разбор строки (разбор нужен и тестам)
+        socAdd,
+        socInput,
+        socCommit,
+        socDel,
+        socialParse,
+        socialJoin,
+        socialView,
 
         toggleDealSwitcher,
         closeDealSwitcher,
