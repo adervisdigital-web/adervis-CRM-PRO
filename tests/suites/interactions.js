@@ -5073,7 +5073,7 @@ module.exports = async function ({ browser, baseUrl, test }) {
         режим: (el.querySelector(".bill-mode-btn.is-active") || {}).textContent || "",
         формула: (el.querySelector(".line-calc .u-meta") || {}).textContent || "",
         смены: shifts ? { value: shifts.value, ro: shifts.readOnly } : null,
-        даты: [...el.querySelectorAll(".work-date input")].map((i) => i.value),
+        даты: [...el.querySelectorAll('.work-date input[type="date"]')].map((i) => i.value),      // 09.12: рядом своё поле календаря (дд.мм.гггг), считаем только родные
         параметрыМонтажа: /Тип видео/.test(el.textContent),
         мета: (el.querySelector(".line-date-meta") || {}).textContent || "",
       };

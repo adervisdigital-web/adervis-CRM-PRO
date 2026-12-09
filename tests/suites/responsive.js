@@ -2289,15 +2289,14 @@ module.exports = async function ({ browser, baseUrl, test, shotDir }) {
       await page.click("#appContent [aria-label='Изменить подписку']");
       const date = "#appContent input[type='date'][onchange*='expires']";
       await page.waitForSelector(date, { timeout: 3000 });
-      // Набор с клавиатуры, как человек: по цифре. Порядок полей даты зависит
-      // от локали браузера (в CI — английская, «месяц/день/год»): берём его у
-      // самого браузера, иначе тест проверял бы раскладку, а не ввод.
-      const порядок = await page.evaluate(() => new Intl.DateTimeFormat(navigator.language, { day: "2-digit", month: "2-digit", year: "numeric" })
-        .formatToParts(new Date(2027, 10, 15)).filter((x) => ["day", "month", "year"].includes(x.type)).map((x) => x.type));
-      const цифры = порядок.map((t) => ({ day: "15", month: "11", year: "2027" })[t]).join("");
-      await page.click(date);
-      await page.keyboard.press("Home").catch(() => {});
-      await page.keyboard.type(цифры, { delay: 40 });
+      // Набор с клавиатуры, как человек: по цифре. С 09.12 у дат своё поле календаря
+      // (дд.мм.гггг, одинаково в любой локали), родное input[type=date] спрятано и держит yyyy-mm-dd.
+      const видимое = "#appContent .dpx:has(input[type='date'][onchange*='expires']) .dpx-input";
+      await page.waitForSelector(видимое, { timeout: 3000 });
+      await page.click(видимое);
+      await page.keyboard.press("Control+A");
+      await page.keyboard.type("15112027", { delay: 40 });
+      await page.keyboard.press("Tab");
       await page.waitForTimeout(300);
       assertEqual(await page.$eval(date, (el) => el.value), "2027-11-15", "дата не набралась целиком — цифры слетают");
       // «+1 мес» — от набранной даты окончания, статус «Активна».
