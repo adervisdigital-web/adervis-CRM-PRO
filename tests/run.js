@@ -12,7 +12,7 @@ const fs = require("fs");
 const { startServer } = require("./server");
 const { loadPlaywright, blockExternalRequests, Suite, REPO_ROOT } = require("./harness");
 
-const SUITES = ["smoke", "responsive", "modals", "interactions", "socials", "assets", "a11y", "money", "calc", "billing"];
+const SUITES = ["smoke", "responsive", "modals", "interactions", "socials", "dates", "assets", "a11y", "money", "calc", "billing"];
 
 (async () => {
   const filter = process.argv[2] || null;

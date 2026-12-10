@@ -9,7 +9,7 @@
          номер сборки уже есть, уже поднимается на каждый выпуск и уже проверяется
          CI (без нового CACHE_NAME правка не доедет до людей, см. .github/workflows).
          Сторож в tests/suites/assets.js держит эти два числа в согласии. */
-      const APP_BUILD = 487;
+      const APP_BUILD = 488;
       const APP_VERSION = "4." + APP_BUILD;
       /* Загрузочный экран (#boot в index.html) уходит по знаку отсюда: «сессия есть, данные
          грузятся» (не держим дольше 1,6 с, дальше свой скелетон) и «готово». Без знака он
@@ -13211,6 +13211,21 @@
             </div>` : ""}
           </div>`;
       }
+      /* Окно не закрывается, если нажатие началось внутри него (10.12.2026, Артём: «выделяю
+         текст во всплывающем окне, кнопка мыши выходит за край — окно закрывается»).
+         Браузер отдаёт click общему предку мест нажатия и отпускания — затемнению, и все
+         onclick="event.target===this&&close()" считали это щелчком мимо окна. Здесь, до них,
+         щелчок по затемнению гасим, если нажимали не на само затемнение. */
+      let _pressTarget = null;
+      document.addEventListener("pointerdown", e => { _pressTarget = e.target; }, true);
+      document.addEventListener("click", e => {
+        const t = e.target;
+        if (!t || !t.classList || !_pressTarget || _pressTarget === t) return;
+        if (/(^|\s)(modal-overlay|dpx-back|[\w-]*overlay|[\w-]*backdrop)(\s|$)/.test(t.className || "")) {
+          e.stopPropagation();
+          e.preventDefault();
+        }
+      }, true);
       // Меню разделов у «Каталога» (полоса над сметой) закрывается щелчком мимо.
       document.addEventListener("pointerdown", e => {
         document.querySelectorAll("details.est-split-more[open]").forEach(d => { if (!d.contains(e.target)) d.open = false; });
