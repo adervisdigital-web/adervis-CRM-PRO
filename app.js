@@ -9,7 +9,7 @@
          номер сборки уже есть, уже поднимается на каждый выпуск и уже проверяется
          CI (без нового CACHE_NAME правка не доедет до людей, см. .github/workflows).
          Сторож в tests/suites/assets.js держит эти два числа в согласии. */
-      const APP_BUILD = 494;
+      const APP_BUILD = 495;
       const APP_VERSION = "4." + APP_BUILD;
       /* Загрузочный экран (#boot в index.html) уходит по знаку отсюда: «сессия есть, данные
          грузятся» (не держим дольше 1,6 с, дальше свой скелетон) и «готово». Без знака он
@@ -134,7 +134,7 @@
       function pkgCatMetaAll() {
         const out = { ...CAT_META };
         (state.customPkgCats || []).forEach(c => {
-          if (c && c.id && c.label) out[c.id] = { label: c.label, ic: "star", color: "var(--primary2)", custom: true };
+          if (c && c.id && c.label) out[c.id] = { label: c.label, ic: c.ic || "star", color: c.color || "var(--primary2)", custom: true };
         });
         return out;
       }
@@ -10536,6 +10536,92 @@
           document.addEventListener("keydown", onKey, true);
           document.body.appendChild(overlay);
           input.focus(); input.select();
+        });
+      }
+
+      /* Окно «Новый раздел» (12.12.2026, Артём: «это надо сделать лучше; добавить выбор
+         иконки — небольшой набор тематических»). Вместо голого поля названия:
+         предпросмотр строки раздела, как она встанет в колонку слева, название,
+         16 значков под видеопродакшн и цвет из палитры. Одно окно для своих разделов
+         каталога и пакетов. Возвращает { label, ic, color } или null. */
+      const SECTION_ICONS = ["camera", "video", "film", "mic", "stage", "megaphone", "image", "palette",
+        "robot", "team", "building", "mobile", "globe", "live", "gift", "star"];
+      const SECTION_COLORS = ["var(--primary2)", "var(--blue)", "var(--cyan)", "var(--green)",
+        "var(--yellow)", "var(--orange)", "var(--red)", "var(--tint-pink)"];
+      function sectionDialog(opts) {
+        opts = opts || {};
+        const title = opts.title || "Новый раздел";
+        const where = opts.where || "";
+        let ic = opts.ic && SECTION_ICONS.includes(opts.ic) ? opts.ic : "star";
+        let color = opts.color && SECTION_COLORS.includes(opts.color) ? opts.color : SECTION_COLORS[0];
+        return new Promise(resolve => {
+          const prevFocus = document.activeElement;
+          const overlay = document.createElement("div");
+          overlay.className = "modal-overlay confirm-dialog-overlay";
+          overlay.setAttribute("role", "dialog");
+          overlay.setAttribute("aria-modal", "true");
+          overlay.setAttribute("aria-label", title);
+          overlay.innerHTML =
+            '<div class="modal-box confirm-dialog-box sect-dlg" tabindex="-1">' +
+              '<h2 class="u-title-20 confirm-dialog-title">' + escapeHtml(title) + '</h2>' +
+              '<div class="sect-preview" aria-hidden="true">' +
+                '<span class="sect-preview-ic"></span>' +
+                '<span class="sect-preview-txt"><b></b><small>' + escapeHtml(where || "Свой раздел") + '</small></span>' +
+              '</div>' +
+              '<label class="sect-label" for="sectName">Название</label>' +
+              '<input id="sectName" type="text" class="confirm-dialog-input" maxlength="32" placeholder="' + escapeHtml(opts.placeholder || "Например, «Под ключ»") + '">' +
+              '<div class="sect-label">Значок</div>' +
+              '<div class="sect-icons" role="radiogroup" aria-label="Значок раздела">' +
+                SECTION_ICONS.map(n => '<button type="button" class="sect-ic" role="radio" data-ic="' + n + '">' + icon(n, 18) + '</button>').join("") +
+              '</div>' +
+              '<div class="sect-label">Цвет</div>' +
+              '<div class="sect-colors" role="radiogroup" aria-label="Цвет раздела">' +
+                SECTION_COLORS.map((c, i) => '<button type="button" class="sect-color" role="radio" data-color="' + c + '" style="--c:' + c + '" aria-label="Цвет ' + (i + 1) + '"></button>').join("") +
+              '</div>' +
+              '<div class="confirm-dialog-actions">' +
+                '<button type="button" class="btn confirm-cancel">Отмена</button>' +
+                '<button type="button" class="btn primary confirm-ok" disabled>' + escapeHtml(opts.okText || "Создать раздел") + '</button>' +
+              '</div>' +
+            '</div>';
+          const input = overlay.querySelector("#sectName");
+          const ok = overlay.querySelector(".confirm-ok");
+          const pv = overlay.querySelector(".sect-preview");
+          const sync = () => {
+            pv.style.setProperty("--c", color);
+            pv.querySelector(".sect-preview-ic").innerHTML = icon(ic, 15);
+            pv.querySelector("b").textContent = input.value.trim() || "Название раздела";
+            pv.classList.toggle("is-empty", !input.value.trim());
+            overlay.querySelectorAll(".sect-ic").forEach(b => { const on = b.dataset.ic === ic; b.classList.toggle("active", on); b.setAttribute("aria-checked", on); b.style.setProperty("--c", color); });
+            overlay.querySelectorAll(".sect-color").forEach(b => { const on = b.dataset.color === color; b.classList.toggle("active", on); b.setAttribute("aria-checked", on); });
+            ok.disabled = !input.value.trim();
+          };
+          overlay.querySelectorAll(".sect-ic").forEach(b => b.addEventListener("click", () => { ic = b.dataset.ic; sync(); }));
+          overlay.querySelectorAll(".sect-color").forEach(b => b.addEventListener("click", () => { color = b.dataset.color; sync(); }));
+          input.addEventListener("input", sync);
+          const done = result => {
+            document.removeEventListener("keydown", onKey, true);
+            overlay.remove();
+            try { if (prevFocus && document.body.contains(prevFocus)) prevFocus.focus(); } catch (e) {}
+            resolve(result);
+          };
+          const submit = () => { const label = input.value.trim(); if (label) done({ label: label.slice(0, 32), ic, color }); };
+          const onKey = e => {
+            if (e.key === "Escape") { e.preventDefault(); done(null); }
+            else if (e.key === "Enter" && document.activeElement === input) { e.preventDefault(); submit(); }
+            else if (e.key === "Tab") {
+              const items = overlay.querySelectorAll("button:not(:disabled), input");
+              const first = items[0], last = items[items.length - 1];
+              if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+              else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+            }
+          };
+          overlay.addEventListener("click", e => { if (e.target === overlay) done(null); });
+          overlay.querySelector(".confirm-cancel").addEventListener("click", () => done(null));
+          ok.addEventListener("click", submit);
+          document.addEventListener("keydown", onKey, true);
+          document.body.appendChild(overlay);
+          sync();
+          input.focus();
         });
       }
 
@@ -23284,12 +23370,15 @@
                     return `<div class="catalog-cat-group" style="margin-top:6px;padding-top:6px;border-top:1px solid var(--line)">
                       ${cgs.map(cg => {
                         const n = Object.keys(assigned).filter(k => assigned[k] === cg.id).length;
-                        return `<div class="catalog-cat-row"><button class="catalog-cat-item ${state.tab === cg.id ? "active" : ""}"
-                          onclick="app.setTab('${escapeHtml(cg.id)}')" title="Свой раздел">
+                        return `<div class="catalog-cat-row"><button class="catalog-cat-item catalog-cat-item--group ${state.tab === cg.id ? "active" : ""}"
+                          style="--c:${cg.color || "var(--primary2)"}" onclick="app.setTab('${escapeHtml(cg.id)}')" title="Свой раздел">
                           <span class="catalog-cat-label">
                             <span class="catalog-cat-chev" aria-hidden="true"></span>
-                            <span class="catalog-cat-ico" style="color:var(--primary-text)" aria-hidden="true">${icon("star", 15)}</span>
-                            <span class="catalog-cat-name">${escapeHtml(cg.label)}</span>
+                            <span class="catalog-cat-ico" aria-hidden="true">${icon(cg.ic || "star", 14)}</span>
+                            <span class="catalog-cat-text">
+                              <span class="catalog-cat-name">${escapeHtml(cg.label)}</span>
+                              <span class="catalog-cat-sub">свой раздел</span>
+                            </span>
                           </span>
                           <span class="catalog-cat-count" style="${n ? "" : "opacity:.45"}">${n}</span>
                         </button>
@@ -24562,10 +24651,10 @@
         render();
       }
       async function addCustomCatalogGroup() {
-        const label = ((await promptDialog({ title: "Название своего раздела", placeholder: "Например: Постпродакшн 3D" })) || "").trim();
-        if (!label) return;
+        const r = await sectionDialog({ title: "Новый раздел каталога", where: "Раздел каталога", placeholder: "Например, «Постпродакшн 3D»" });
+        if (!r) return;
         const groups = [...(state.customCatalogGroups || [])];
-        groups.push({ id: "cg:" + Date.now().toString(36), label: label.slice(0, 32) });
+        groups.push({ id: "cg:" + Date.now().toString(36), label: r.label, ic: r.ic, color: r.color });
         state.customCatalogGroups = groups;
         save();
         render();
@@ -24815,7 +24904,7 @@
                 const n = Object.keys(assigned).filter(k => assigned[k] === cg.id).length;
                 return `
                 <div style="display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)">
-                  <span style="color:var(--primary-text);display:inline-flex;flex-shrink:0">${icon("star", 15)}</span>
+                  <span class="cfg-pkg-ic" style="--c:${cg.color || "var(--primary2)"}" aria-hidden="true">${icon(cg.ic || "star", 14)}</span>
                   <span style="flex:1 1 auto;font-size:13px;font-weight:600">${escapeHtml(cg.label)}</span>
                   <span class="u-meta" style="flex:0 0 auto">${n} поз.</span>
                   <button onclick="app.removeCustomCatalogGroup('${escapeHtml(cg.id)}')" title="Удалить раздел"
@@ -24891,11 +24980,12 @@
       }
 
       async function addCustomPkgCat(selectInEditor) {
-        const label = ((await promptDialog({ title: "Название раздела пакетов", placeholder: "Например, «Под ключ для агентств»", okText: "Создать" })) || "").trim();
-        if (!label) return;
+        const r = await sectionDialog({ title: "Новый раздел пакетов", where: "Раздел пакетов", placeholder: "Например, «Под ключ для агентств»" });
+        if (!r) return;
+        const label = r.label;
         const cats = [...(state.customPkgCats || [])];
         const id = "pc:" + Date.now().toString(36);
-        cats.push({ id, label: label.slice(0, 32) });
+        cats.push({ id, label, ic: r.ic, color: r.color });
         state.customPkgCats = cats;
         // Из карточки пакета — раздел сразу выбран для этого пакета (сохранится по «Сохранить»).
         if (selectInEditor === true && state.packageEditModal) state.packageEditModal.cat = id;
