@@ -9,7 +9,7 @@
          номер сборки уже есть, уже поднимается на каждый выпуск и уже проверяется
          CI (без нового CACHE_NAME правка не доедет до людей, см. .github/workflows).
          Сторож в tests/suites/assets.js держит эти два числа в согласии. */
-      const APP_BUILD = 493;
+      const APP_BUILD = 494;
       const APP_VERSION = "4." + APP_BUILD;
       /* Загрузочный экран (#boot в index.html) уходит по знаку отсюда: «сессия есть, данные
          грузятся» (не держим дольше 1,6 с, дальше свой скелетон) и «готово». Без знака он
@@ -127,6 +127,17 @@
         photo:     { label: "Фото",           ic: "camera",   color: "var(--green)" },
         corporate: { label: "Корпоративный",  ic: "building", color: "var(--muted)" },
       };
+      /* Категории пакетов вместе со СВОИМИ (12.12.2026, Артём: «сделаем "свой раздел"
+         в пакеты»). Свои хранятся в state.customPkgCats [{ id: "pc:…", label }],
+         пакет ссылается на них тем же полем cat. Всё, что раньше читало CAT_META
+         напрямую, читает эту функцию — иначе свой раздел где-то «не существует». */
+      function pkgCatMetaAll() {
+        const out = { ...CAT_META };
+        (state.customPkgCats || []).forEach(c => {
+          if (c && c.id && c.label) out[c.id] = { label: c.label, ic: "star", color: "var(--primary2)", custom: true };
+        });
+        return out;
+      }
 
       /* Подгруппы внутри группы каталога.
 
@@ -3628,10 +3639,7 @@
             </div>
           `;
         }).join("")
-        + `<button onclick="app.addCustomNavItem()" class="sidebar-nav-config-add"
-             style="display:flex;align-items:center;gap:7px;width:100%;margin-top:6px;padding:9px 8px;background:none;border:1px dashed var(--line);border-radius:8px;color:var(--muted);cursor:pointer;font-size:12px;font-weight:600;min-height:38px">
-             <span style="font-size:14px;line-height:1">+</span> Свой раздел
-           </button>`;
+        + cfgAddRowHtml("app.addCustomNavItem()", "Свой пункт меню", "Ссылка на Google Диск, Notion или канал", "sidebar-nav-config-add");
       }
 
       function renderSidebarNavPopover() {
@@ -4820,7 +4828,7 @@
             type: "package",
             icon: "", color: "rgb(var(--primary-rgb) / .12)",
             name: pkg.name,
-            sub: `${(CAT_META[pkg.cat] || {}).label || "Пакет"} · ${money(packagePrice(pkg))}`,
+            sub: `${(pkgCatMetaAll()[pkg.cat] || {}).label || "Пакет"} · ${money(packagePrice(pkg))}`,
             action: `app.go('packages');app.setPkgSearch('${jsAttrString(pkg.name)}');app.closeSearch()`,
           });
         });
@@ -9591,6 +9599,8 @@
         // пролистывать их категории. Своих разделов у пакетов нет: свой пакет
         // и так виден в «Свои», второй способ группировки только запутал бы.
         pkgCatsHidden: {},
+        // Свои разделы пакетов [{ id: "pc:…", label }] — с 12.12.2026 (просьба владельца).
+        customPkgCats: [],
         customBriefTypes: [],
         customKbCats: [],
         kbCatNames: {},
@@ -21881,7 +21891,13 @@
               </div>
             ` : ""}
             ${hasLines
-              ? `<button class="btn primary full no-print" style="margin-top:14px" onclick="app.go('deal')">Перейти в смету</button>`
+              ? `<button class="btn primary full no-print" style="margin-top:14px" onclick="app.go('deal')">Перейти в смету</button>
+                 ${/* 12.12 (Артём: «и тут должна быть кнопка по логике»): набранный здесь
+                       состав сохраняется пакетом прямо из каталога, тем же действием, что в
+                       «Пакетах». Вторая по весу — тихая, под главной. */""}
+                 <button type="button" class="summary-save-pkg no-print" onclick="app.createPackage()" title="Позиции этой сметы станут новым пакетом в разделе «Пакеты»">
+                   ${icon("box", 14)}<span>Сохранить как пакет</span>
+                 </button>`
               : `<p style="margin-top:14px;font-size:12.5px;color:var(--muted);text-align:center;line-height:1.5">Добавьте позиции, и итог появится здесь</p>`}
           </aside>
         `;
@@ -22078,6 +22094,8 @@
           desc:       pkg.desc || "",
           cat:        pkg.cat  || "",
           goodFor:    pkg.goodFor || "",
+          tier:       Number(pkg.tier) || 0,
+          tierLabel:  pkg.tierLabel || "",
           note:       (pkg.notes || [])[0] || "",
           items:      deepClone(pkg.items || [])
         };
@@ -22111,6 +22129,17 @@
         if (!state.packageEditModal) return;
         state.packageEditModal[key] = val;
       }
+      function setPackageCat(v) {
+        if (!state.packageEditModal) return;
+        state.packageEditModal.cat = v || "";
+        render();
+      }
+      // Уровень пакета — кнопками: выбранная должна подсветиться сразу, поэтому перерисовка.
+      function setPackageTier(v) {
+        if (!state.packageEditModal) return;
+        state.packageEditModal.tier = Number(v) || 0;
+        render();
+      }
 
       function savePackageEdit() {
         const m = state.packageEditModal;
@@ -22122,6 +22151,8 @@
           desc:       m.desc.trim(),
           cat:        m.cat,
           goodFor:    m.goodFor.trim(),
+          tier:       Number(m.tier) || 0,
+          tierLabel:  String(m.tierLabel || "").trim().slice(0, 24),
           items:      deepClone(m.items || []),
           notes:      m.note.trim() ? [m.note.trim()] : []
         });
@@ -22422,17 +22453,6 @@
       function renderPackageEditModal() {
         const m = state.packageEditModal;
         if (!m) return "";
-        const PKG_CATS = [
-          ["", "Без категории"],
-     ["social",  "Соц. сети"],
-     ["interview", "Интервью"],
-     ["business", "Бизнес-видео"],
-     ["events",  "Мероприятия"],
-     ["ai",    "ИИ / AI"],
-     ["graphic",  "Графика"],
-     ["photo",   "Фото"],
-     ["corporate", "Корпоративный"]
-        ];
         const pkg = (state.packages || []).find(p => p.id === m.id);
         const pkgItems = pkg ? getPackageItems(pkg) : [];
 
@@ -22482,14 +22502,26 @@
                 <textarea oninput="app.setPackageEditField('desc',this.value)" placeholder="Краткое описание"
                   style="min-height:58px;resize:vertical">${escapeHtml(m.desc)}</textarea>
               </div>
-              <div class="grid two" style="gap:10px;margin-bottom:12px">
-                <div class="field">
-                  <label>Категория</label>
-                  <select onchange="app.setPackageEditField('cat',this.value)">
-                    ${PKG_CATS.map(([v,l]) => `<option value="${v}" ${m.cat===v?"selected":""}>${l}</option>`).join("")}
-                  </select>
+              ${/* Категория — плашками разделов, как выбор места своей позиции в каталоге
+                    (12.12, Артём: «надо улучшить этот блок» — выпадающий список с поиском
+                    перекрывал первые пункты, без значков и цветов). Последняя плашка
+                    заводит свой раздел и сразу выбирает его. */""}
+              <div class="field" style="margin-bottom:12px">
+                <label>Категория</label>
+                <div class="place-groups pkg-cat-pick" role="group" aria-label="Категория пакета">
+                  ${(() => {
+                    const CMe = pkgCatMetaAll();
+                    const chip = (v, label, ic, color) => `<button type="button" class="place-chip ${m.cat === v ? "active" : ""}" style="--chip-c:${color}"
+                      data-cat="${escapeHtml(v)}" aria-pressed="${m.cat === v}" onclick="app.setPackageCat(this.dataset.cat)">${icon(ic, 14)}<span>${escapeHtml(label)}</span></button>`;
+                    return chip("", "Без категории", "close", "var(--muted)")
+                      + Object.keys(CMe).map(k => chip(k, CMe[k].label, CMe[k].ic, CMe[k].color)).join("")
+                      + `<button type="button" class="place-chip pkg-cat-new" style="--chip-c:var(--primary2)" onclick="app.addCustomPkgCat(true)"
+                          title="Завести свой раздел пакетов и положить этот пакет в него">${icon("star", 14)}<span>Новый раздел</span></button>`;
+                  })()}
                 </div>
-                <div class="field">
+              </div>
+              <div class="grid two" style="gap:10px;margin-bottom:12px">
+                <div class="field" style="grid-column:1 / -1">
                   ${/* Пояснение читают ОДИН раз, а место оно занимает всегда — в узкой
                         колонке абзац в две строки отжимал само число вниз. Значок рядом
                         с подписью: смысл доступен по наведению и с клавиатуры (tabindex),
@@ -22504,6 +22536,20 @@
                     ${escapeHtml(money(packagePrice(m)))}
                   </div>
                 </div>
+              </div>
+              ${/* Уровень и надпись на плашке (12.12, Артём: «как редактировать "Профи" или
+                    "Старт"? или своё написать?»). Цвет плашки — от уровня, слово — своё,
+                    если вписано. */""}
+              <div class="field" style="margin-bottom:12px">
+                <label>Уровень</label>
+                <div class="pkg-tier-seg" role="group" aria-label="Уровень пакета">
+                  ${[[0, "Нет"], [1, "Старт"], [2, "Профи"], [3, "Премиум"]].map(([v, l]) =>
+                    `<button type="button" class="pkg-tier-opt t${v} ${Number(m.tier || 0) === v ? "active" : ""}" aria-pressed="${Number(m.tier || 0) === v}"
+                      onclick="app.setPackageTier(${v})">${l}</button>`).join("")}
+                </div>
+                <input style="margin-top:8px" value="${escapeHtml(m.tierLabel || "")}" maxlength="24"
+                  oninput="app.setPackageEditField('tierLabel', this.value)"
+                  placeholder="Своё слово на плашке" title="Например, «Оптимальный» или «Под ключ». Пусто — слово уровня" aria-label="Своё слово на плашке уровня">
               </div>
               <div class="field" style="margin-bottom:12px">
                 <label>Для кого подходит</label>
@@ -22594,7 +22640,8 @@
       function renderPackages() {
         // CAT_META — на уровне модуля (см. рядом с CATALOG_GROUPS): её читает ещё и
         // подпись кнопки навигации, вынесенная из этой функции.
-        const catOrder = Object.keys(CAT_META);
+        const CM = pkgCatMetaAll();
+        const catOrder = Object.keys(CM);
         const pkgQuery = (state.pkgSearch || "").trim().toLowerCase();
         // Отсеиваем ДО группировки: тогда и счётчики категорий сбоку показывают,
         // сколько там найдено, а не сколько лежит всего.
@@ -22618,7 +22665,7 @@
           // Категория скрыта — встроенные пакеты уходят вместе с ней, а СВОЙ пакет
           // переезжает в «Мои пакеты»: его собрал сам пользователь, и «скрыл
           // раздел» не должно означать «потерял свою работу».
-          const cat = pkg.cat && CAT_META[pkg.cat] ? pkg.cat : "";
+          const cat = pkg.cat && CM[pkg.cat] ? pkg.cat : "";
           if (cat && !(catIsHidden(cat) && isOwnPkg(pkg))) {
             if (!groups[cat]) groups[cat] = [];
             groups[cat].push(pkg);
@@ -22657,8 +22704,8 @@
                     заголовком своей категории, и «СОЦ. СЕТИ» повторялось на каждой
                     из 45 — рядом с уровнем пакета, который как раз различает соседей.
                     Корзина своего пакета ушла в «⋮» к «Скрыть». */""}
-              ${tier && tc.label ? `<div class="pkg-card-top">
-                <span style="font-size:12px;font-weight:700;padding:2px 9px;border-radius:var(--r-pill);background:${tc.bg};color:${tc.text};border:1px solid ${tc.border}">${tc.label}</span>
+              ${(tier && tc.label) || pkg.tierLabel ? `<div class="pkg-card-top">
+                <span class="pkg-tier-badge${tier ? "" : " is-plain"}" style="${tier ? `background:${tc.bg};color:${tc.text};border-color:${tc.border}` : ""}">${escapeHtml(pkg.tierLabel || tc.label)}</span>
               </div>` : ""}
 
               <h3 class="pkg-card-name">${escapeHtml(pkg.name)}</h3>
@@ -22740,7 +22787,7 @@
         const isPkgFav = (p) => !!pkgFav[p.id];
 
         const visiblePkgs = allPkgs
-          .filter(p => !(p.cat && CAT_META[p.cat] && catIsHidden(p.cat) && !isOwnPkg(p)))
+          .filter(p => !(p.cat && CM[p.cat] && catIsHidden(p.cat) && !isOwnPkg(p)))
           // Скрытые уходят отовсюду, КРОМЕ своей вкладки — там их и возвращают.
           .filter(p => !isPkgHidden(p) || state.pkgCatFilter === "hidden");
         const favCount = allPkgs.filter(p => isPkgFav(p) && !isPkgHidden(p)).length;
@@ -22771,6 +22818,14 @@
         const allHiddenAway = !pkgQuery && !filteredGroups.length && !ungrouped.length && hiddenCatCount > 0;
 
         const редактор = state.packageEditModal ? renderPackageEditModal() : "";
+        // Сортировка внутри раздела, как «По названию / по цене» в каталоге (12.12).
+        const pkgSort = state.pkgSort || "";
+        const _pkgPrice = new Map();
+        const pkgPriceOf = (p) => { if (!_pkgPrice.has(p.id)) _pkgPrice.set(p.id, numberValue(packagePrice(p), 0)); return _pkgPrice.get(p.id); };
+        const sortPkgs = (list) => !pkgSort ? list
+          : [...list].sort((a, b) => pkgSort === "price-desc" ? pkgPriceOf(b) - pkgPriceOf(a)
+            : pkgSort === "price-asc" ? pkgPriceOf(a) - pkgPriceOf(b)
+            : String(a.name || "").localeCompare(String(b.name || ""), "ru"));
         /* Две колонки ТОЛЬКО когда есть что показать справа: пустая колонка в
            360px всё остальное время отъедала бы место у списка пакетов. */
         return `
@@ -22842,11 +22897,11 @@
                     const prices = groups[cat].map(p => numberValue(packagePrice(p), 0)).filter(v => v > 0);
                     const from = prices.length ? Math.min(...prices) : 0;
                     return `
-                    <button class="catalog-cat-item catalog-cat-item--group ${pkgCatFilter===cat?"active":""}" style="--c:${CAT_META[cat].color}" data-pkg-cat="${cat}" onclick="app.setPkgCatFilter('${cat}')">
+                    <button class="catalog-cat-item catalog-cat-item--group ${pkgCatFilter===cat?"active":""}" style="--c:${CM[cat].color}" data-pkg-cat="${cat}" data-group="${escapeHtml(cat)}" onclick="app.pkgNavClick('${cat}') || app.setPkgCatFilter('${cat}')">
                       <span class="catalog-cat-label">
-                        <span class="catalog-cat-ico" aria-hidden="true">${icon(CAT_META[cat].ic, 14)}</span>
+                        <span class="catalog-cat-ico" aria-hidden="true">${icon(CM[cat].ic, 14)}</span>
                         <span class="catalog-cat-text">
-                          <span class="catalog-cat-name">${escapeHtml(CAT_META[cat].label)}</span>
+                          <span class="catalog-cat-name">${escapeHtml(CM[cat].label)}</span>
                           ${from ? `<span class="catalog-cat-sub">от ${money(from)}</span>` : ""}
                         </span>
                       </span>
@@ -22882,6 +22937,12 @@
                         стоит в её заголовке, а общее — у «Все» слева. На телефоне капсула
                         «45 пакетов» занимала отдельную строку перед лентой. */""}
                   ${pkgQuery ? `<span class="catalog-found-count">найдено ${allPkgs.length} ${plural(allPkgs.length, "пакет", "пакета", "пакетов")}</span>` : ""}
+                  <div class="catalog-toolbar-tools pkg-sort-tools">
+                    <select class="catalog-toolbar-select" style="width:170px" onchange="app.setPkgSort(this.value)" title="Порядок пакетов в разделе" aria-label="Сортировка пакетов">
+                      ${[["", "По порядку"], ["name", "По названию"], ["price-asc", "Сначала дешевле"], ["price-desc", "Сначала дороже"]].map(([v, l]) =>
+                        `<option value="${v}" ${pkgSort === v ? "selected" : ""}>${l}</option>`).join("")}
+                    </select>
+                  </div>
                 </div>
                 ${pkgQuery && !allPkgs.length ? emptyState({
                   icon: "box",
@@ -22913,13 +22974,30 @@
                     : pkgCatFilter === "favorites" ? groups[cat].filter(p => isPkgFav(p) && !isPkgHidden(p))
                     : groups[cat].filter(p => !isPkgHidden(p));
                   if (!catPkgs.length) return "";
+                  const sortedPkgs = sortPkgs(catPkgs);
+                  /* В «Все» разделы идут блоками, как в каталоге (12.12, Артём: «приблизиться
+                     к каталогу по навигации»): липкая шапка, число и «Открыть раздел ›»,
+                     клик слева прокручивает к блоку, при прокрутке подсвечен текущий. */
+                  if (pkgCatFilter === "all") return `
+                    <section class="catalog-block pkg-block" data-block="${escapeHtml(cat)}">
+                      <div class="catalog-block-head pkg-group-header">
+                        <span class="catalog-block-ico" style="color:${CM[cat].color}" aria-hidden="true">${icon(CM[cat].ic, 15)}</span>
+                        <h3 class="pkg-group-name">${escapeHtml(CM[cat].label)}</h3>
+                        <span class="catalog-block-count">${catPkgs.length}</span>
+                        <button type="button" class="catalog-block-open no-print" data-cat="${escapeHtml(cat)}"
+                          onclick="app.setPkgCatFilter(this.dataset.cat)" title="Только этот раздел">Открыть раздел${icon("chevron", 12)}</button>
+                      </div>
+                      <div class="grid ${редактор ? "two" : "three"} pkg-cards-grid">
+                        ${sortedPkgs.map(renderPkgCard).join("")}
+                      </div>
+                    </section>`;
                   return `
-                    ${pkgGroupHeader(CAT_META[cat].ic, CAT_META[cat].color, CAT_META[cat].label, catPkgs.length)}
+                    ${pkgGroupHeader(CM[cat].ic, CM[cat].color, CM[cat].label, catPkgs.length)}
                     ${/* Две колонки, а не три (решение владельца 04.09.2026). Карточка пакета
        несёт цену, состав из 5–7 строк и два действия — на трети ширины всё это
        жмётся, а с открытым редактором справа колонка становится совсем узкой. */""}
                     <div class="grid ${редактор ? "two" : "three"} pkg-cards-grid" style="margin-bottom:24px">
-                      ${catPkgs.map(renderPkgCard).join("")}
+                      ${sortedPkgs.map(renderPkgCard).join("")}
                     </div>
                   `;
                 }).join("")}
@@ -22927,7 +23005,7 @@
                 ${(pkgCatFilter === "all" || pkgCatFilter === "own") && ungrouped.length ? `
                   ${pkgGroupHeader("person", "var(--primary-text)", "Мои пакеты", ungrouped.length)}
                   <div class="grid ${редактор ? "two" : "three"} pkg-cards-grid">
-                    ${ungrouped.map(renderPkgCard).join("")}
+                    ${sortPkgs(ungrouped).map(renderPkgCard).join("")}
                   </div>
                 ` : ""}
                 `}
@@ -23501,12 +23579,40 @@
         return true;
       }
 
+      /* То же для ПАКЕТОВ (12.12.2026): в «Все» клик по разделу слева прокручивает к его
+         блоку, а не сужает список; вернул true — значит прокрутили, иначе onclick
+         продолжает старым путём (setPkgCatFilter). Подсветку «вы здесь» даёт общий
+         _catalogSpy: блоки пакетов той же разметки (.catalog-block[data-block]). */
+      function pkgNavClick(cat) {
+        if ((state.pkgCatFilter || "all") !== "all") return false;
+        if (!document.querySelector(`.catalog-block[data-block="${CSS.escape(cat)}"]`)) return false;
+        if (state.catalogNavOpen) { state.catalogNavOpen = false; render(); }
+        const block = document.querySelector(`.catalog-block[data-block="${CSS.escape(cat)}"]`);
+        if (!block) return true;
+        const head = block.querySelector(".catalog-block-head");
+        const off = head ? parseFloat(getComputedStyle(head).top) || 0 : 0;
+        window.scrollTo({ top: Math.max(0, block.getBoundingClientRect().top + window.scrollY - off), behavior: _reducedMotion() ? "auto" : "smooth" });
+        _catalogSpy(cat);
+        return true;
+      }
+      function setPkgSort(v) {
+        state.pkgSort = v || "";
+        save();
+        render();
+      }
+
       /* Какой раздел сейчас на экране — подсветка в колонке слева (только в «Все»,
          где разделы идут блоками). Текущий — последний блок, чья шапка уже дошла
          до места прилипания. */
+      /* Последние блоки не могут доехать шапкой до верха: страница кончается. Тогда
+         «вы здесь» подсвечивал ПРЕДЫДУЩИЙ раздел — нажал «Фото», горит «Графика»
+         (12.12). Внизу страницы верим тому, на что нажали. */
+      let _spyPin = "";
       function _catalogSpy(force) {
         const blocks = document.querySelectorAll(".catalog-block");
-        let cur = force || "";
+        if (force) _spyPin = force;
+        const atBottom = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 4;
+        let cur = force || (atBottom && _spyPin && document.querySelector(`.catalog-block[data-block="${CSS.escape(_spyPin)}"]`) ? _spyPin : "");
         if (!cur && blocks.length) {
           cur = blocks[0].dataset.block;
           blocks.forEach(b => {
@@ -24614,7 +24720,8 @@
         if (filter === "own") return "Свои";
         if (filter === "favorites") return "Избранное";
         if (filter === "hidden") return "Скрытые";
-        if (filter && filter !== "all" && CAT_META[filter]) return CAT_META[filter].label;
+        const cm = pkgCatMetaAll();
+        if (filter && filter !== "all" && cm[filter]) return cm[filter].label;
         return "Все";
       }
 
@@ -24697,9 +24804,7 @@
                           onclick="app.toggleCatalogSubHidden(this.dataset.group, this.dataset.key)"
                           aria-label="${s.hidden ? "Показать" : "Скрыть"} подраздел «${escapeHtml(s.label)}»"></button>
                       </div>`).join("")}
-                    <button type="button" class="btn small cfg-add-sub" data-group="${g.id}" onclick="app.addCustomSubgroup(this.dataset.group)">
-                      ${icon("plus", 13)} Свой подраздел
-                    </button>
+                    ${cfgAddRowHtml(`app.addCustomSubgroup('${g.id}')`, "Новый подраздел", `Внутри «${escapeHtml(g.label)}», для своих позиций`, "cfg-add-sub", ` data-group="${g.id}"`)}
                   </div>` : ""}
                 </div>`;
                 }).join("");
@@ -24719,9 +24824,7 @@
                 </div>`;
               }).join("")}
 
-              <button class="btn small" onclick="app.addCustomCatalogGroup()" style="margin-top:14px;width:100%">
-                + Свой раздел
-              </button>
+              ${cfgAddRowHtml("app.addCustomCatalogGroup()", "Новый раздел", "Назовите его, потом выберите в карточке услуги")}
               <p class="u-meta" style="margin:10px 0 0;line-height:1.5">
                 Услуги добавляются в свой раздел из карточки услуги, в поле «Свой раздел».
               </p>
@@ -24729,14 +24832,43 @@
           </div>`;
       }
 
+      /* Строка «Новый раздел» в окнах настройки разделов (12.12.2026, Артём: «кнопка
+         "+ Свой раздел" нейрослопная»). Не кнопка с плюсом под списком, а продолжение
+         самого списка: пунктирная строка той же высоты, значок своего раздела (звезда,
+         как у созданных) и подсказка, что будет дальше. */
+      function cfgAddRowHtml(onclick, title, hint, cls = "", attrs = "") {
+        return `<button type="button" class="cfg-add-row${cls ? " " + cls : ""}"${attrs} onclick="${onclick}">
+            <span class="cfg-add-ic" aria-hidden="true">${icon("star", 14)}</span>
+            <span class="cfg-add-txt"><b>${title}</b><small>${hint}</small></span>
+          </button>`;
+      }
+
       function renderPkgCatsConfigModal() {
         if (!state.pkgCatsConfigOpen) return "";
         const hidden = state.pkgCatsHidden || {};
+        const CM = pkgCatMetaAll();
         // Считаем по ВСЕМ пакетам, а не по отфильтрованным поиском: человек решает,
         // нужна ли ему категория вообще, и цифра «8 пакетов» тут про запас, а не
         // про текущий запрос.
         const byCat = {};
-        (state.packages || []).forEach(p => { if (p.cat && CAT_META[p.cat]) byCat[p.cat] = (byCat[p.cat] || 0) + 1; });
+        (state.packages || []).forEach(p => { if (p.cat && CM[p.cat]) byCat[p.cat] = (byCat[p.cat] || 0) + 1; });
+        const row = (cat) => {
+          const meta = CM[cat];
+          const n = byCat[cat] || 0;
+          return `
+                <div class="cfg-pkg-row">
+                  <span class="cfg-pkg-ic" style="--c:${meta.color}" aria-hidden="true">${icon(meta.ic, 14)}</span>
+                  <span class="cfg-pkg-label">${escapeHtml(meta.label)}</span>
+                  <span class="u-meta" style="flex:0 0 auto">${n} ${plural(n, "пакет", "пакета", "пакетов")}</span>
+                  ${meta.custom ? `
+                  <button type="button" class="cfg-remove" data-id="${escapeHtml(cat)}" onclick="app.removeCustomPkgCat(this.dataset.id)"
+                    title="Удалить раздел" aria-label="Удалить раздел «${escapeHtml(meta.label)}»">${icon("close", 13)}</button>` : `
+                  <button class="sidebar-nav-switch ${hidden[cat] ? "" : "on"}"
+                    onclick="app.togglePkgCatHidden('${cat}')"
+                    aria-label="${hidden[cat] ? "Показать" : "Скрыть"} раздел «${escapeHtml(meta.label)}»"></button>`}
+                </div>`;
+        };
+        const own = (state.customPkgCats || []).map(c => c.id).filter(id => CM[id]);
         return `
           <div class="modal-overlay" onclick="event.target===this&&app.closePkgCatsConfig()">
             <div class="modal-box" style="width:min(460px,calc(100vw - 24px))">
@@ -24748,24 +24880,44 @@
                 Скрытая категория пропадает из списка слева и из ленты. Сами пакеты остаются:
                 их находит поиск, а вернуть категорию можно здесь же.
               </p>
-              ${Object.keys(CAT_META).map(cat => {
-                const meta = CAT_META[cat];
-                const n = byCat[cat] || 0;
-                return `
-                <div style="display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)">
-                  <span style="color:${meta.color};display:inline-flex;flex-shrink:0">${icon(meta.ic, 15)}</span>
-                  <span style="flex:1 1 auto;font-size:13px;font-weight:600">${escapeHtml(meta.label)}</span>
-                  <span class="u-meta" style="flex:0 0 auto">${n} ${plural(n, "пакет", "пакета", "пакетов")}</span>
-                  <button class="sidebar-nav-switch ${hidden[cat] ? "" : "on"}"
-                    onclick="app.togglePkgCatHidden('${cat}')"
-                    aria-label="${hidden[cat] ? "Показать" : "Скрыть"} раздел «${escapeHtml(meta.label)}»"></button>
-                </div>`;
-              }).join("")}
+              ${Object.keys(CAT_META).map(row).join("")}
+              ${own.length ? `<div class="u-meta cfg-own-title">Свои разделы</div>${own.map(row).join("")}` : ""}
+              ${cfgAddRowHtml("app.addCustomPkgCat()", "Новый раздел", "Назовите его, потом выберите в карточке пакета")}
               <p class="u-meta" style="margin:14px 0 0;line-height:1.5">
                 Свои пакеты из скрытой категории переезжают в «Мои пакеты» внизу списка.
               </p>
             </div>
           </div>`;
+      }
+
+      async function addCustomPkgCat(selectInEditor) {
+        const label = ((await promptDialog({ title: "Название раздела пакетов", placeholder: "Например, «Под ключ для агентств»", okText: "Создать" })) || "").trim();
+        if (!label) return;
+        const cats = [...(state.customPkgCats || [])];
+        const id = "pc:" + Date.now().toString(36);
+        cats.push({ id, label: label.slice(0, 32) });
+        state.customPkgCats = cats;
+        // Из карточки пакета — раздел сразу выбран для этого пакета (сохранится по «Сохранить»).
+        if (selectInEditor === true && state.packageEditModal) state.packageEditModal.cat = id;
+        save();
+        renderModal();
+        render();
+        toast(selectInEditor === true ? "Раздел «" + label.slice(0, 32) + "» создан и выбран" : "Раздел «" + label.slice(0, 32) + "» создан. Пакет в него кладётся из карточки пакета, поле «Категория»");
+      }
+      async function removeCustomPkgCat(id) {
+        const c = (state.customPkgCats || []).find(x => x.id === id);
+        if (!c) return;
+        const n = (state.packages || []).filter(p => p.cat === id).length;
+        const ok = await confirmDialog({ title: "Удалить раздел «" + c.label + "»?",
+          message: n ? `${n} ${plural(n, "пакет останется", "пакета останутся", "пакетов останутся")} без раздела, в «Моих пакетах».` : "В нём нет пакетов.",
+          okText: "Удалить", danger: true });
+        if (!ok) return;
+        state.customPkgCats = (state.customPkgCats || []).filter(x => x.id !== id);
+        state.packages = (state.packages || []).map(p => p.cat === id ? { ...p, cat: "" } : p);
+        if (state.pkgCatFilter === id) state.pkgCatFilter = "all";
+        save();
+        renderModal();
+        render();
       }
 
       /* Клик по разделу в колонке. В «Все» лента идёт разделами — клик ведёт к
@@ -37316,6 +37468,12 @@ Email: _____________________              Email: _____________________
         runSearch,
         // Как и setTab: выбрал категорию — лист закрывается сам, иначе на телефоне
         // он остаётся поверх результата, ради которого его и открывали.
+        setPackageTier,
+        setPackageCat,
+        addCustomPkgCat,
+        removeCustomPkgCat,
+        pkgNavClick,
+        setPkgSort,
         setPkgCatFilter: (cat) => { state.pkgCatFilter = cat; state.catalogNavOpen = false; render(); },
         /* Избранное и скрытые у пакетов — отдельные наборы, а не общие с позициями
            каталога: id пакета и id позиции живут в разных пространствах, и один

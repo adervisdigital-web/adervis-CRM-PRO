@@ -8773,7 +8773,7 @@ module.exports = async function ({ browser, baseUrl, test }) {
       await p.waitForTimeout(500);
       const groups = await p.evaluate(() => [...document.querySelectorAll("#appContent .pkg-group-header")].map((h) => ({
         name: h.querySelector(".pkg-group-name")?.textContent.trim(),
-        n: parseInt(h.querySelector(".catalog-found-count")?.textContent || "0", 10),
+        n: parseInt(h.querySelector(".catalog-found-count, .catalog-block-count")?.textContent || "0", 10),   // с 12.12 в «Все» — шапка блока как в каталоге
         cards: h.nextElementSibling ? h.nextElementSibling.querySelectorAll(".package-card").length : 0,
       })));
       assert(groups.length >= 5, "групп пакетов меньше пяти: " + groups.length);
