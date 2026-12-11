@@ -9,7 +9,7 @@
          номер сборки уже есть, уже поднимается на каждый выпуск и уже проверяется
          CI (без нового CACHE_NAME правка не доедет до людей, см. .github/workflows).
          Сторож в tests/suites/assets.js держит эти два числа в согласии. */
-      const APP_BUILD = 490;
+      const APP_BUILD = 491;
       const APP_VERSION = "4." + APP_BUILD;
       /* Загрузочный экран (#boot в index.html) уходит по знаку отсюда: «сессия есть, данные
          грузятся» (не держим дольше 1,6 с, дальше свой скелетон) и «готово». Без знака он
@@ -13230,6 +13230,18 @@
       document.addEventListener("pointerdown", e => {
         document.querySelectorAll("details.est-split-more[open]").forEach(d => { if (!d.contains(e.target)) d.open = false; });
       }, true);
+      /* То же меню на телефоне падало вниз под нижнюю панель (аудит 08.12, Б9:
+         низ меню 702 при панели с 633 и окне 700). Места снизу до панели мало,
+         а сверху хватает — раскрываем вверх. toggle не всплывает, ловим захватом. */
+      document.addEventListener("toggle", e => {
+        const d = e.target;
+        if (!(d instanceof HTMLDetailsElement) || !d.classList.contains("est-split-more") || !d.open) return;
+        const m = d.querySelector(".est-split-menu");
+        if (!m) return;
+        m.classList.remove("up");
+        const r = m.getBoundingClientRect();
+        if (r.bottom > _visibleBottom() && d.getBoundingClientRect().top - r.height - 6 > 8) m.classList.add("up");
+      }, true);
       // Щелчок мимо окошка скидки закрывает его — без перерисовки: окошко
       // просто убираем, чтобы не перебить то, куда человек нажал.
       document.addEventListener("pointerdown", e => {
@@ -14406,6 +14418,7 @@
       function setDealView(view) {
         const changed = state.dealView !== view;
         state.dealView = view;
+        if (changed) _dealTabAnim = true;
         // Выбрал вкладку — лист закрывается сам, как и при выборе раздела в go().
         closeMobileSheet();
         save();
@@ -14415,6 +14428,10 @@
            раздел сделки начинаем сверху. */
         if (changed) { window.scrollTo(0, 0); _histPush(); }
       }
+      /* Смена вкладки сделки — мягкий въезд содержимого и набегающие суммы в
+         «Финансах». Флаг ставит setDealView ДО render(), снимает сам render: любая
+         другая перерисовка (ввод в поле) не должна мигать. */
+      let _dealTabAnim = false, _dealTabTimer = null;
 
       function setCrmFilter(value) {
         state.crmFilter = value;
@@ -16719,6 +16736,91 @@
         `;
       }
 
+      /* Нижняя граница того, что человек реально видит: на телефоне снизу лежит
+         нижняя панель (≈70px), и всё, что раскрылось под неё, для пальца не
+         существует (аудит 08.12, Б8/Б9). Меню мерят край по ней, а не по окну. */
+      function _visibleBottom() {
+        const nav = document.querySelector(".mobile-bottom-nav");
+        if (nav && getComputedStyle(nav).display !== "none") {
+          const top = nav.getBoundingClientRect().top;
+          if (top > 0 && top < window.innerHeight) return top - 8;
+        }
+        return window.innerHeight - 8;
+      }
+
+      /* Шапка сделки на телефоне (аудит 08.12, Н2): при прокрутке сметы уезжала
+         вся, вместе со строкой «Смета ▾ ⋮», и сменить вкладку можно было, только
+         вернувшись наверх. Липнуть одной строке нельзя — sticky держится в
+         границах родителя, а строка последняя в шапке. Липнет вся шапка, но с
+         отрицательным отступом: над верхней полосой остаётся ровно строка вкладок.
+         Отступ зависит от высоты шапки (плашки, этапы), поэтому считаем замером. */
+      function _dealBarStick() {
+        const bar = document.querySelector("#appContent .deal-bar");
+        if (!bar) return;
+        const row = bar.querySelector(".deal-tabs-row");
+        if (!row || !window.matchMedia("(max-width: 768px)").matches) { bar.style.removeProperty("--deal-stick"); return; }
+        const tb = document.querySelector(".topbar");
+        const tbH = tb && /sticky|fixed/.test(getComputedStyle(tb).position) ? tb.getBoundingClientRect().height : 0;
+        const rowTop = row.getBoundingClientRect().top - bar.getBoundingClientRect().top;
+        bar.style.setProperty("--deal-stick", Math.round(tbH - rowTop + 6) + "px");
+      }
+      window.addEventListener("resize", () => _dealBarStick(), { passive: true });
+
+      /* Шторки на телефоне смахиваются вниз (аудит 08.12, Б11): у окон-шторок
+         была ручка «потяни», но тянуть было нечего, закрывала только кнопка.
+         Тянуть можно за верх шторки или за содержимое, прокрученное к началу;
+         дальше трети высоты или быстрым движением — шторка уезжает и закрывается
+         тем же путём, что и системная «Назад» (_closeTopLayer), иначе пружинит
+         обратно. Шторкой считаем окно, прижатое к низу на всю ширину экрана, —
+         так не нужен список брейкпоинтов. */
+      (function () {
+        const SHEETS = ".mobile-nav-sheet, .modal-box, .admin-modal-box, .client-modal-box, .deal-modal-box, .task-modal-box";
+        let s = null;
+        const isSheet = (el) => { const r = el.getBoundingClientRect(); return r.bottom >= window.innerHeight - 2 && r.width >= window.innerWidth - 2; };
+        const reset = (el) => { el.style.transition = ""; el.style.transform = ""; el.style.animation = ""; };
+        document.addEventListener("touchstart", (e) => {
+          s = null;
+          if (e.touches.length !== 1) return;
+          const sheet = e.target.closest && e.target.closest(SHEETS);
+          if (!sheet || !isSheet(sheet) || e.target.closest("input, textarea, select, [contenteditable], .dpx")) return;
+          const y = e.touches[0].clientY;
+          const fromHead = y - sheet.getBoundingClientRect().top < 64;
+          const scroller = fromHead ? null : (e.target.closest(".mobile-nav-sheet-list, .mobile-nav-sheet-config-list") || sheet);
+          if (scroller && scroller.scrollTop > 0) return;
+          s = { sheet, scroller, y0: y, dy: 0, t0: Date.now(), on: false };
+        }, { passive: true });
+        document.addEventListener("touchmove", (e) => {
+          if (!s) return;
+          const dy = e.touches[0].clientY - s.y0;
+          if (!s.on) {
+            if (dy < -4 || (s.scroller && s.scroller.scrollTop > 0)) { s = null; return; }
+            if (dy < 10) return;
+            s.on = true; s.y0 += 10; s.t0 = Date.now();
+            s.sheet.style.animation = "none"; s.sheet.style.transition = "none";
+          }
+          s.dy = Math.max(0, e.touches[0].clientY - s.y0);
+          s.sheet.style.transform = `translateY(${s.dy}px)`;
+          if (e.cancelable) e.preventDefault();      // не прокручивать страницу и не тянуть «обновить»
+        }, { passive: false });
+        const end = () => {
+          if (!s || !s.on) { s = null; return; }
+          const { sheet, dy, t0 } = s; s = null;
+          const h = sheet.getBoundingClientRect().height;
+          const fast = dy > 40 && dy / Math.max(1, Date.now() - t0) > 0.6;
+          if (dy > Math.min(160, h / 3) || fast) {
+            sheet.style.transition = "transform .2s cubic-bezier(.4, 0, 1, 1)";
+            sheet.style.transform = "translateY(100%)";
+            setTimeout(() => { if (sheet.isConnected) { reset(sheet); _closeTopLayer(); } }, 190);
+          } else {
+            sheet.style.transition = "transform .28s cubic-bezier(.32, .72, 0, 1)";
+            sheet.style.transform = "";
+            setTimeout(() => { if (sheet.isConnected) reset(sheet); }, 300);
+          }
+        };
+        document.addEventListener("touchend", end, { passive: true });
+        document.addEventListener("touchcancel", end, { passive: true });
+      })();
+
       function toggleDealMenu(id, e) {
         e.stopPropagation();
         _endHomeEnter(); // меню не должно уйти под карточку, которая ещё «всплывает»
@@ -16738,7 +16840,7 @@
             el.classList.remove("dcm-up");
             const r = el.getBoundingClientRect();
             const wrap = el.parentElement.getBoundingClientRect();
-            if (r.bottom > window.innerHeight - 8 && wrap.top > r.height + 8) el.classList.add("dcm-up");
+            if (r.bottom > _visibleBottom() && wrap.top > r.height + 8) el.classList.add("dcm-up");
 
             /* То же самое по ГОРИЗОНТАЛИ. Меню прижато к правому краю своей кнопки,
                и если кнопка стоит недалеко от левого края окна, меню шириной 192px
@@ -18095,6 +18197,14 @@
             _finTabTimer = setTimeout(() => root.classList.remove("fin-tab-switch"), 900);
           } else if (!_finTabAnim) root.classList.remove("fin-tab-switch");
           _finTabAnim = false;
+          if (_dealTabAnim && !viewChanged && state.view === "deal" && !_reducedMotion()) {
+            root.classList.add("deal-tab-switch");
+            if (state.dealView === "finance") root.querySelectorAll(".fin-summary-grid .fin-amount").forEach((el, i) => _countUp(el, 60 + i * 50));
+            clearTimeout(_dealTabTimer);
+            _dealTabTimer = setTimeout(() => root.classList.remove("deal-tab-switch"), 700);
+          } else if (!_dealTabAnim) root.classList.remove("deal-tab-switch");
+          _dealTabAnim = false;
+          _dealBarStick();
           _estTotalMotion(root, viewChanged);
           _catalogSpy();
           _billModeFresh = "";
@@ -18362,7 +18472,7 @@
         const ddW = dd.offsetWidth;
         dd.style.left = Math.max(8, Math.min(r.left, window.innerWidth - 8 - ddW)) + "px";
         dd.style.maxHeight = "300px";
-        if (r.bottom + ddH + 8 > window.innerHeight && r.top > ddH + 8) dd.style.top = (r.top - ddH - 4) + "px";
+        if (r.bottom + ddH + 4 > _visibleBottom() && r.top > ddH + 8) dd.style.top = (r.top - ddH - 4) + "px";
         else dd.style.top = (r.bottom + 4) + "px";
         requestAnimationFrame(() => dd.classList.add("open"));
         const active = dd.querySelector(".uu-select-opt.active") || dd.querySelector(".uu-select-opt:not([disabled])");

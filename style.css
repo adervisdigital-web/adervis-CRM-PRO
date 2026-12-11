@@ -11714,6 +11714,7 @@ button.summary-adjust-row:hover { border-color: rgb(var(--primary-rgb) / .45); }
 .est-split-menu button svg { flex: 0 0 auto; margin-top: 2px; color: var(--c); }
 .est-split-menu b { display: block; font-size: 13px; font-weight: 700; }
 .est-split-menu small { display: block; margin-top: 1px; font-size: 11.5px; color: var(--muted); }
+.est-split-menu.up { top: auto; bottom: calc(100% + 6px); }
 @media (hover: none) and (pointer: coarse) { .est-split-more > summary { width: 44px; } }
 @media (max-width: 560px) { .est-bar-actions { margin-left: 0; } .est-split-menu { left: 0; right: auto; } }
 
@@ -12674,4 +12675,38 @@ button.summary-adjust-row:hover { background: rgb(var(--primary-rgb) / .06); bor
 @media (max-width: 640px) {
   /* без этого ряд растягивался по ширине ленты плашек (white-space: nowrap) и выбор сделки уезжал за край */
   .deal-bar .deal-compact-row, .deal-bar .deal-nav-group { min-width: 0; width: 100%; max-width: 100%; }
+}
+
+/* ── Появление меню (11.12.2026) ──────────────────────────────────────────
+   Меню «⋮» сделки, «+N» тегов и «Создать» в шапке ссылались на fadeSlideDown,
+   а #appContent на viewFadeIn, но этих @keyframes в файле не было: имя без
+   кадров браузер молча пропускает, и меню возникали рывком. Кадры заведены,
+   раскрытое вверх меню выезжает снизу, от своей кнопки. */
+@keyframes fadeSlideDown { from { opacity: 0; transform: translateY(-6px) scale(.97); } }
+@keyframes fadeSlideUp { from { opacity: 0; transform: translateY(6px) scale(.97); } }
+@keyframes viewFadeIn { from { opacity: 0; } }
+.deal-ctx-menu, .global-add-menu { transform-origin: top right; }
+.tag-overflow-panel { transform-origin: top left; }
+.deal-ctx-menu, .tag-overflow-panel, .global-add-menu.open { animation-duration: .18s; }
+.deal-ctx-menu.dcm-up { transform-origin: bottom right; animation-name: fadeSlideUp; }
+.est-split-menu.up { animation-name: fadeSlideUp; transform-origin: bottom left; }
+
+/* ── Шапка сделки на телефоне прилипает строкой вкладок (11.12.2026, Н2) ────
+   --deal-stick считает _dealBarStick(): верхняя полоса минус расстояние до строки
+   «Смета ▾ ⋮». Пока переменной нет, top:auto и шапка ведёт себя как раньше.
+   z-index ниже верхней полосы (50), выше содержимого сметы. */
+@media (max-width: 768px) {
+  .deal-bar { position: sticky; top: var(--deal-stick, auto); z-index: var(--z-sticky); }
+}
+
+/* Смена вкладки сделки: содержимое мягко въезжает, шапка стоит на месте. */
+#appContent.deal-tab-switch .deal-layout-main > :not(.deal-bar) { animation: pageRise .34s var(--ease-out) both; }
+
+/* Ручка у листа разделов — как у окон-шторок: лист смахивается вниз (11.12.2026, Б11). */
+@media (hover: none) and (pointer: coarse) {
+  .mobile-nav-sheet-head::before {
+    content: ""; position: absolute; top: 6px; left: 50%;
+    width: 36px; height: 4px; margin-left: -18px;
+    border-radius: var(--r-pill); background: var(--line);
+  }
 }

@@ -2554,4 +2554,69 @@ module.exports = async function ({ browser, baseUrl, test, shotDir }) {
     }
   });
 
+  await test("телефон: шторка смахивается вниз, короткий жест пружинит обратно", async () => {
+    const { context, page } = await bootLocal(browser, baseUrl, { width: 390, height: 844, seedDemo: true, touch: true, reducedMotion: false });
+    try {
+      // Жест пальцем: Touch-события по шагам, время между шагами задаёт скорость.
+      const swipe = (dist, stepMs) => page.evaluate(async ({ dist, stepMs }) => {
+        const sheet = document.querySelector(".mobile-nav-sheet");
+        const r = sheet.getBoundingClientRect();
+        const x = r.left + r.width / 2, y0 = r.top + 20;
+        const fire = (type, y) => {
+          const t = new Touch({ identifier: 1, target: sheet, clientX: x, clientY: y });
+          sheet.dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: true, touches: type === "touchend" ? [] : [t], targetTouches: type === "touchend" ? [] : [t], changedTouches: [t] }));
+        };
+        fire("touchstart", y0);
+        for (let i = 1; i <= 8; i++) { await new Promise((ok) => setTimeout(ok, stepMs)); fire("touchmove", y0 + dist * i / 8); }
+        fire("touchend", y0 + dist);
+        await new Promise((ok) => setTimeout(ok, 400));
+        const s = document.querySelector(".mobile-nav-sheet");
+        return { open: !!s, transform: s ? s.style.transform : null };
+      }, { dist, stepMs });
+
+      await page.evaluate(() => window.app.openMobileSheet("nav"));
+      await page.waitForSelector(".mobile-nav-sheet", { timeout: 3000 });
+      await page.waitForTimeout(400);
+      const short = await swipe(50, 40);
+      assert(short.open, "короткий медленный жест закрыл шторку — должна пружинить обратно");
+      assertEqual(short.transform, "", "после короткого жеста шторка не вернулась на место");
+      const long = await swipe(320, 16);
+      assert(!long.open, "шторка не закрылась смахиванием вниз");
+    } finally {
+      await context.close();
+    }
+  });
+
+  await test("телефон: шапка сделки прилипает строкой вкладок, «Каталог ▾» не уходит под нижнюю панель", async () => {
+    const { context, page } = await bootLocal(browser, baseUrl, { width: 390, height: 700, seedDemo: true, touch: true });
+    try {
+      await page.evaluate(() => { window.app.go("deal"); window.app.setDealView("estimate"); });
+      await page.waitForTimeout(500);
+      // Меню разделов каталога у нижнего края: раскрывается вверх, над панелью.
+      const menu = await page.evaluate(async () => {
+        const s = document.querySelector(".est-split");
+        window.scrollTo(0, s.getBoundingClientRect().top + scrollY - innerHeight + 140);
+        await new Promise((ok) => setTimeout(ok, 200));
+        const d = document.querySelector(".est-split-more"); d.open = true;
+        await new Promise((ok) => setTimeout(ok, 100));
+        const m = d.querySelector(".est-split-menu").getBoundingClientRect();
+        const nav = document.querySelector(".mobile-bottom-nav").getBoundingClientRect();
+        d.open = false;
+        return { bottom: Math.round(m.bottom), top: Math.round(m.top), nav: Math.round(nav.top) };
+      });
+      assert(menu.bottom <= menu.nav, `«Каталог ▾» уходит под нижнюю панель: низ меню ${menu.bottom}, панель с ${menu.nav}`);
+      assert(menu.top >= 0, "меню раскрылось вверх за край экрана: " + menu.top);
+      // Прокрутили смету — строка «Смета ▾ ⋮» стоит под верхней полосой.
+      const r = await page.evaluate(async () => {
+        window.scrollTo(0, 1500);
+        await new Promise((ok) => setTimeout(ok, 200));
+        const row = document.querySelector(".deal-tabs-row").getBoundingClientRect();
+        return { row: Math.round(row.top), bar: Math.round(document.querySelector(".topbar").getBoundingClientRect().bottom) };
+      });
+      assert(r.row >= r.bar - 1 && r.row <= r.bar + 16, `строка вкладок сделки не прилипла под верхней полосой: строка ${r.row}, полоса до ${r.bar}`);
+    } finally {
+      await context.close();
+    }
+  });
+
 };

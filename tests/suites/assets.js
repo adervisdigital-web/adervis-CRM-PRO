@@ -1208,6 +1208,24 @@ module.exports = async function ({ test }) {
       "пустой элемент держит место убранного эмодзи — вставьте icon() или уберите элемент:\n  " + bad.join("\n  "));
   });
 
+  await test("у каждой анимации есть @keyframes", () => {
+    /* animation: fadeSlideDown … при отсутствующих кадрах браузер молча пропускает:
+       меню «⋮», «+N» и «Создать» до 11.12.2026 возникали рывком, раздел без
+       viewFadeIn тоже. Считаем имена в style.css, index.html и шаблонах app.js. */
+    const src = ["style.css", "index.html", "app.js"].map((f) => fs.readFileSync(path.join(REPO_ROOT, f), "utf8")).join("\n");
+    const defined = new Set([...src.matchAll(/@keyframes\s+([\w-]+)/g)].map((m) => m[1]));
+    const KW = /^(ease|linear|infinite|forwards|both|backwards|alternate|alternate-reverse|none|normal|reverse|running|paused|ease-in|ease-out|ease-in-out|step-start|step-end|inherit|initial|unset)$/;
+    const missing = new Set();
+    for (const m of src.matchAll(/animation(?:-name)?\s*:\s*([^;"`}]+)/g)) {
+      for (const part of m[1].split(",")) {
+        for (const tok of part.trim().split(/\s+/)) {
+          if (/^[a-zA-Z][\w-]*$/.test(tok) && !KW.test(tok) && !defined.has(tok)) missing.add(tok);
+        }
+      }
+    }
+    assertEqual([...missing].join(", "), "", "анимации без @keyframes");
+  });
+
   await test("нет ссылок на несуществующие CSS-переменные", () => {
     /* `background: var(--card)` при отсутствующей --card — это не ошибка и не
        предупреждение: браузер молча ОТБРАСЫВАЕТ объявление целиком. В этом
