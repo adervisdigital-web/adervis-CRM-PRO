@@ -1030,10 +1030,14 @@
     .topbar-page-title h2 { font-size: 17px; font-weight: 800; margin: 0; letter-spacing: -.3px; }
     .topbar-page-title p { font-size: 12px; color: var(--muted); margin: 1px 0 0; }
 
-    /* ── Topbar add button — круглая кнопка + ─────────────── */
+    /* ── Topbar add button ──────────────────────────────────
+       Форма как у соседних кнопок шапки (скруглённый квадрат, тот же радиус):
+       главное действие выделено заливкой, а не формой. Круг в интерфейсе только
+       у аватара (человек) и у плавающего «+» нижней панели телефона (Артём 11.12:
+       «где-то квадрат, где-то круг»). */
     .topbar-add-btn {
-      width: 38px; height: 38px; padding: 0;
-      border-radius: 50%; border: none;
+      width: 34px; height: 34px; padding: 0;
+      border-radius: var(--r-md); border: none;
       background: var(--primary);
       color: var(--on-color); font-size: 22px; font-weight: 300; line-height: 1;
       display: grid; place-items: center;
@@ -1041,7 +1045,7 @@
       box-shadow: 0 4px 14px rgb(var(--primary-rgb) / .35);
       flex-shrink: 0;
     }
-    .topbar-add-btn:hover { background: var(--primary2); transform: scale(1.07); box-shadow: 0 6px 20px rgb(var(--primary-rgb) / .45); }
+    .topbar-add-btn:hover { background: var(--primary2); box-shadow: 0 6px 20px rgb(var(--primary-rgb) / .45); }
     .topbar-add-label, .topbar-add-chevron { display: none !important; }
     .topbar-add-icon { display: none; }
 
@@ -3867,8 +3871,11 @@
     }
     @media (max-width: 768px) { .wizard-wrap--modal { padding: 18px 16px; } }
     /* «+» над сделками — в ряд с чипами тегов, той же высоты. */
+    /* Подписан словами: одинокий «+» без текста над сеткой не читался как
+       «новая сделка» (11.12). */
     .deal-add-btn {
-      width: 36px; height: 36px; flex: 0 0 auto; display: inline-grid; place-items: center;
+      height: 36px; padding: 0 14px 0 11px; flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px;
+      font: 600 13px/1 var(--font-ui); white-space: nowrap;
       border-radius: var(--r-md); border: 1px solid rgb(var(--primary-rgb) / .45);
       background: rgb(var(--primary-rgb) / .1); color: var(--primary-text); cursor: pointer;
       transition: background var(--dur-2) var(--ease-out), border-color var(--dur-2) var(--ease-out),
@@ -3879,7 +3886,7 @@
       transform: translateY(-1px); box-shadow: var(--glow-sm);
     }
     .deal-add-btn:active { transform: none; }
-    @media (hover: none) and (pointer: coarse) { .deal-add-btn { width: 44px; height: 44px; } }
+    @media (hover: none) and (pointer: coarse) { .deal-add-btn { height: 44px; } }
     .wizard-progress {
       display: flex;
       align-items: flex-start;
@@ -6106,6 +6113,43 @@
       }
       .fin-table--ops tfoot td { display: block; border: none; padding: 0; }
       .fin-table--ops tfoot td:first-child { text-align: left; }
+
+      /* Финансы СДЕЛКИ (аудит 08.12, Б4): таблица 623px в 348px, сумма и итоги
+         за правым краем. Та же мысль, что у общих операций, но колонки свои:
+         1 дата, 2 описание (поле), 3 категория или способ оплаты, 4 тип, 5 сумма,
+         6 удалить.
+           описание          сумма   🗑
+           категория/метод   дата    🗑 */
+      .fin-table--deal { display: block; width: 100%; }
+      .fin-table--deal thead { display: none; }
+      .fin-table--deal tbody, .fin-table--deal tfoot { display: block; }
+      .fin-table--deal tbody tr {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto auto;
+        grid-template-areas: "desc sum del" "cat date del";
+        align-items: center; gap: 4px 10px; padding: 10px 6px 10px 12px;
+        border-bottom: 1px solid var(--line);
+      }
+      .fin-table--deal tbody tr:last-child { border-bottom: none; }
+      .fin-table--deal tbody td { display: block; border: none; padding: 0; min-width: 0; }
+      .fin-table--deal tbody td:nth-child(1) { grid-area: date; text-align: right; font-size: 12px; }
+      .fin-table--deal tbody td:nth-child(2) { grid-area: desc; }
+      .fin-table--deal tbody td:nth-child(2) input { font-size: 14px !important; font-weight: 600; min-height: 0; padding: 2px 0; }
+      .fin-table--deal tbody td:nth-child(3) { grid-area: cat; justify-self: start; max-width: 100%; }
+      .fin-table--deal tbody td:nth-child(3) select {
+        min-height: 30px; padding: 4px 26px 4px 10px; width: auto !important; max-width: 100%;
+        border: 1px solid var(--line) !important; border-radius: var(--r-pill);
+        background-position: right 8px center; font-size: 12.5px !important;
+      }
+      .fin-table--deal tbody td:nth-child(4) { display: none; }
+      .fin-table--deal tbody td:nth-child(5) { grid-area: sum; text-align: right; }
+      .fin-table--deal tbody td:nth-child(6) { grid-area: del; width: auto !important; }
+      .fin-table--deal tbody tr > td[colspan] { grid-area: unset; grid-column: 1 / -1; text-align: center; }
+      .fin-table--deal tfoot tr { display: flex; justify-content: space-between; gap: 10px; padding: 9px 12px; background: var(--panel2); }
+      .fin-table--deal tfoot tr + tr { padding-top: 0; }
+      .fin-table--deal tfoot { border-top: 2px solid var(--line); }
+      .fin-table--deal tfoot td { display: block; border: none; padding: 0; background: none; }
+      .fin-table--deal tfoot td:empty { display: none; }
     }
     .fin-table {
       width: 100%; border-collapse: collapse;

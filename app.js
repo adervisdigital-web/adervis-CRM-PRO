@@ -9,7 +9,7 @@
          номер сборки уже есть, уже поднимается на каждый выпуск и уже проверяется
          CI (без нового CACHE_NAME правка не доедет до людей, см. .github/workflows).
          Сторож в tests/suites/assets.js держит эти два числа в согласии. */
-      const APP_BUILD = 488;
+      const APP_BUILD = 489;
       const APP_VERSION = "4." + APP_BUILD;
       /* Загрузочный экран (#boot в index.html) уходит по знаку отсюда: «сессия есть, данные
          грузятся» (не держим дольше 1,6 с, дальше свой скелетон) и «готово». Без знака он
@@ -21417,7 +21417,7 @@
                 ${/* «+» — новая сделка ОКНОМ поверх списка (владелец 28.09.2026):
                       быстрее, чем уходить на отдельный экран мастера и обратно. */""}
                 <div class="deal-toolbar-tags">
-                  <button type="button" class="deal-add-btn no-print" onclick="app.openWizardModal()" title="Новая сделка" aria-label="Новая сделка">${icon("plus", 16)}</button>
+                  <button type="button" class="deal-add-btn no-print" onclick="app.openWizardModal()" title="Новая сделка">${icon("plus", 16)}<span>Новая сделка</span></button>
                 ${allTags.length ? `
                   ${tagFilter ? `<button class="deal-tag-chip active" onclick="app.setCrmTagFilter('')">× ${escapeHtml(tagFilter)}</button>` : ""}
                   ${visibleTags.map(t => `<button class="deal-tag-chip" data-tag="${escapeHtml(t)}" onclick="app.setCrmTagFilter(this.dataset.tag)">${escapeHtml(t)}</button>`).join("")}
@@ -27001,7 +27001,7 @@
               })()}
 
               <div class="fin-table-wrap">
-                <table class="fin-table">
+                <table class="fin-table fin-table--deal">
                   <thead>
                     <tr>
                       <th>Дата</th>
