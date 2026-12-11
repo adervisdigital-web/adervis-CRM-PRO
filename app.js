@@ -9,7 +9,7 @@
          номер сборки уже есть, уже поднимается на каждый выпуск и уже проверяется
          CI (без нового CACHE_NAME правка не доедет до людей, см. .github/workflows).
          Сторож в tests/suites/assets.js держит эти два числа в согласии. */
-      const APP_BUILD = 491;
+      const APP_BUILD = 493;
       const APP_VERSION = "4." + APP_BUILD;
       /* Загрузочный экран (#boot в index.html) уходит по знаку отсюда: «сессия есть, данные
          грузятся» (не держим дольше 1,6 с, дальше свой скелетон) и «готово». Без знака он
@@ -3283,7 +3283,7 @@
 
           <div class="sidebar-footer">
             <button class="sidebar-nav-item sidebar-nav-edit-btn no-print" id="sidebarNavEditBtn" onclick="app.toggleSidebarNavPopover(event)" title="Настроить меню">
-              <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor"><circle cx="3" cy="8" r="1.4"/><circle cx="8" cy="8" r="1.4"/><circle cx="13" cy="8" r="1.4"/></svg>
+              ${icon("gear", 15)}
               <span class="sidebar-label">Настроить меню</span>
             </button>
             ${_isSuperAdmin() ? `
@@ -13770,14 +13770,15 @@
       }
 
       async function createPackage() {
-        const name = await promptDialog({ title: "Название нового пакета", placeholder: "Напр. «Съёмочный день»", okText: "Создать" });
-        if (!name) return;
-
+        // Сначала смета, потом название: раньше название спрашивали и выбрасывали,
+        // если смета пустая (12.12).
         const ids = selectedIds();
         if (!ids.length) {
-          toast("Сначала добавь позиции в смету");
+          toast("Сначала добавьте позиции в смету");
           return;
         }
+        const name = await promptDialog({ title: "Название пакета", placeholder: "Например, «Съёмочный день»", okText: "Сохранить" });
+        if (!name) return;
 
         state.packages.unshift({
           id: uid("package"),
@@ -16538,7 +16539,7 @@
           <div class="panel">
             <div class="section-title">
               <div>
-                <h1>История</h1>
+                <h1>${h1Icon("list")}История</h1>
                 <p>Что и когда происходило с этой сделкой.</p>
               </div>
             </div>
@@ -22781,31 +22782,28 @@
             <div class="section-title section-title--inline">
               <div>
                 <h1>${h1Icon("box")}Пакеты услуг</h1>
-                <p class="hide-on-mobile">Готовые наборы по категориям. Три уровня: Старт / Профи / Премиум.</p>
+                <p class="hide-on-mobile">Наборы услуг под типовые съёмки. Пакет ложится в смету целиком, дальше правите под клиента.</p>
               </div>
               ${/* «Свой пакет» — главное действие раздела, поэтому в панели шапки, как
                     «Своя позиция» в каталоге. Внутри списка категорий она на телефоне
                     была недоступна вовсе: список там скрыт и открывается листом. */""}
               <div class="toolbar no-print">
-                <button class="btn small primary" onclick="app.createPackage()" title="Собрать свой пакет из позиций сметы" style="display:inline-flex;align-items:center;gap:6px">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-                  Свой пакет
-                </button>
+                ${/* 12.12 (Артём: «кнопка шаблонная с плюсом, переделать кнопку и надпись»):
+                      говорим, что произойдёт и что войдёт — «Сохранить смету как пакет»,
+                      под ней число позиций и сумма. Пустая смета — кнопка не нажимается. */""}
+                ${(() => {
+                  const nIds = selectedIds().length;
+                  const sub = nIds ? `${nIds} ${plural(nIds, "позиция", "позиции", "позиций")} · ${money(displayTotal(totals()).total)}` : "смета пока пустая";
+                  return `<button type="button" class="pkg-from-est" onclick="app.createPackage()" ${nIds ? "" : "disabled"}
+                    title="${nIds ? "Позиции текущей сметы станут новым пакетом" : "Добавьте позиции в смету, и её можно будет сохранить пакетом"}">
+                    <span class="pkg-from-est-ic" aria-hidden="true">${icon("box", 16)}</span>
+                    <span class="pkg-from-est-txt"><b><span class="pkg-from-est-long">Сохранить смету как пакет</span><span class="pkg-from-est-short">Пакет из сметы</span></b><small>${sub}</small></span>
+                  </button>`;
+                })()}
               </div>
             </div>
 
             ${renderCatalogNavTrigger(pkgNavCurrentLabel(pkgCatFilter, allPkgs, ownCount), "Категория")}
-
-            <div class="catalog-toolbar no-print">
-              <div class="catalog-search-wrap">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
-                <input id="pkgSearchInput" class="catalog-search-input" type="search" aria-label="Поиск по пакетам" value="${escapeHtml(state.pkgSearch || "")}" oninput="app.setPkgSearch(this.value)" placeholder="Поиск по названию или составу: дрон, субтитры…">
-              </div>
-              ${/* Счётчик — только на время поиска: без запроса число каждой категории
-                    стоит в её заголовке, а общее — у «Все» слева. На телефоне капсула
-                    «45 пакетов» занимала отдельную строку перед лентой. */""}
-              ${pkgQuery ? `<span class="catalog-found-count">найдено ${allPkgs.length} ${plural(allPkgs.length, "пакет", "пакета", "пакетов")}</span>` : ""}
-            </div>
 
             <div class="catalog-body">
               ${state.catalogNavOpen ? `<div class="catalog-nav-backdrop no-print" onclick="app.closeCatalogNav()"></div>` : ""}
@@ -22826,7 +22824,7 @@
                     // вела бы в пустоту и занимала место навсегда.
                     ["hidden", "eyeOff", "Скрытые", hiddenCount, hiddenCount > 0],
                   ].filter(x => x[4]).map(([id, ic, label, n]) => `
-                    <button class="catalog-cat-item ${pkgCatFilter === id ? "active" : ""}" onclick="app.setPkgCatFilter('${id}')">
+                    <button class="catalog-cat-item catalog-cat-item--quick ${pkgCatFilter === id ? "active" : ""}" onclick="app.setPkgCatFilter('${id}')">
                       <span class="catalog-cat-label">
                         <span class="catalog-cat-ico" aria-hidden="true">${icon(ic, 14)}</span>
                         <span>${label}</span>
@@ -22838,15 +22836,23 @@
                 <div class="catalog-cat-divider"></div>
 
                 <div class="catalog-cat-group">
-                  ${allCatsWithData.map(cat => `
-                    <button class="catalog-cat-item ${pkgCatFilter===cat?"active":""}" data-pkg-cat="${cat}" onclick="app.setPkgCatFilter('${cat}')">
+                  ${/* Тем же видом, что разделы каталога (12.12): значок в плашке цвета
+                        раздела, второй строкой — с какой цены начинаются пакеты. */""}
+                  ${allCatsWithData.map(cat => {
+                    const prices = groups[cat].map(p => numberValue(packagePrice(p), 0)).filter(v => v > 0);
+                    const from = prices.length ? Math.min(...prices) : 0;
+                    return `
+                    <button class="catalog-cat-item catalog-cat-item--group ${pkgCatFilter===cat?"active":""}" style="--c:${CAT_META[cat].color}" data-pkg-cat="${cat}" onclick="app.setPkgCatFilter('${cat}')">
                       <span class="catalog-cat-label">
-                        <span class="catalog-cat-ico" style="color:${CAT_META[cat].color}" aria-hidden="true">${icon(CAT_META[cat].ic, 14)}</span>
-                        <span class="catalog-cat-name">${escapeHtml(CAT_META[cat].label)}</span>
+                        <span class="catalog-cat-ico" aria-hidden="true">${icon(CAT_META[cat].ic, 14)}</span>
+                        <span class="catalog-cat-text">
+                          <span class="catalog-cat-name">${escapeHtml(CAT_META[cat].label)}</span>
+                          ${from ? `<span class="catalog-cat-sub">от ${money(from)}</span>` : ""}
+                        </span>
                       </span>
                       <span class="catalog-cat-count">${groups[cat].length}</span>
-                    </button>
-                  `).join("")}
+                    </button>`;
+                  }).join("")}
                 </div>
 
                 ${/* Настройка списка стоит ВНИЗУ САМОГО СПИСКА и приглушена — там же
@@ -22856,8 +22862,8 @@
                       «куда делись мои фото-пакеты» имело ответ прямо на экране. */""}
                 <button class="catalog-cat-item catalog-cat-config" onclick="app.openPkgCatsConfig()"
                   title="Скрыть категории пакетов, которыми вы не пользуетесь">
-                  <span style="display:flex;align-items:center;gap:7px;min-width:0">
-                    <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="3" cy="8" r="1.4"/><circle cx="8" cy="8" r="1.4"/><circle cx="13" cy="8" r="1.4"/></svg>
+                  <span class="catalog-cat-label">
+                    <span class="catalog-cat-ico" aria-hidden="true">${icon("gear", 14)}</span>
                     <span>Настроить разделы</span>
                   </span>
                   ${hiddenCatCount ? `<span class="catalog-cat-count">${hiddenCatCount} скрыто</span>` : ""}
@@ -22865,6 +22871,18 @@
               </aside>
 
               <div class="catalog-body-main">
+                ${/* Поиск — в начале правой колонки, вровень с карточками, как в каталоге
+                      (Артём 12.12: «правильно, что поиск в разных местах?» — нет). */""}
+                <div class="catalog-toolbar no-print">
+                  <div class="catalog-search-wrap">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+                    <input id="pkgSearchInput" class="catalog-search-input" type="search" aria-label="Поиск по пакетам" value="${escapeHtml(state.pkgSearch || "")}" oninput="app.setPkgSearch(this.value)" placeholder="Поиск: дрон, субтитры…" title="Ищет по названию и составу пакета">
+                  </div>
+                  ${/* Счётчик — только на время поиска: без запроса число каждой категории
+                        стоит в её заголовке, а общее — у «Все» слева. На телефоне капсула
+                        «45 пакетов» занимала отдельную строку перед лентой. */""}
+                  ${pkgQuery ? `<span class="catalog-found-count">найдено ${allPkgs.length} ${plural(allPkgs.length, "пакет", "пакета", "пакетов")}</span>` : ""}
+                </div>
                 ${pkgQuery && !allPkgs.length ? emptyState({
                   icon: "box",
                   title: "Ничего не нашлось",
@@ -23071,7 +23089,7 @@
                     ${quickTabs.map(([id, label]) => {
                       const n = quickCounts[id];
                       return `
-                      <button class="catalog-cat-item ${state.tab === id ? "active" : ""}" onclick="app.setTab('${id}')">
+                      <button class="catalog-cat-item catalog-cat-item--quick ${state.tab === id ? "active" : ""}" onclick="app.setTab('${id}')">
                         <span class="catalog-cat-label">
                           <span class="catalog-cat-chev" aria-hidden="true"></span>
                           <span class="catalog-cat-ico" aria-hidden="true">${icon(QUICK_ICONS[id], 14)}</span>
@@ -23114,7 +23132,11 @@
                         // (Оборудование, ИИ, Расходы), иначе раздел остаётся
                         // сплошным списком на 9–14 позиций.
                         const subs = open ? catalogSubsOf(g.id, list) : [];
-                        const picked = list.filter(x => state.selected[x.id]).length;
+                        const pickedList = list.filter(x => state.selected[x.id]);
+                        const picked = pickedList.length;
+                        // Сколько денег раздел уже даёт смете (12.12, Артём: «примитивные блоки,
+                        // улучшить красиво и функционально») — видно, куда уходит бюджет.
+                        const pickedSum = picked ? pickedList.reduce((a, x) => a + numberValue(lineTotal(x.id), 0), 0) : 0;
                         /* Плюс у раздела и у каждой подгруппы заводит свою позицию
                            ПРЯМО ТАМ (просьба владельца 14.09.2026): чтобы вбить свой
                            список техники, открываешь «Оборудование → Свет» и жмёшь
@@ -23130,20 +23152,25 @@
                             title="Своя позиция в «${escapeHtml(where)}»" aria-label="Добавить свою позицию в «${escapeHtml(where)}»">${icon("plus", 13)}</button>`;
                         return `
                           <div class="catalog-cat-row ${g.id === "money" ? "danger" : ""}">
-                            <button class="catalog-cat-item ${g.id === "money" ? "danger" : ""} ${active ? "active" : ""}"
+                            <button class="catalog-cat-item catalog-cat-item--group ${g.id === "money" ? "danger" : ""} ${active ? "active" : ""} ${picked ? "has-picked" : ""}"
+                              style="--c:${g.color}"
                               data-group="${g.id}" data-group-size="${list.length}" data-open="${open ? "1" : "0"}"
                               onclick="app.catalogNavClick('${g.id}', event)" title="${escapeHtml(g.hint)}">
                               <span class="catalog-cat-label">
                                 <span class="catalog-cat-chev" aria-hidden="true">${icon("chevron", 12)}</span>
-                                <span class="catalog-cat-ico" style="color:${g.color}" aria-hidden="true">${icon(g.ic, 15)}</span>
-                                <span class="catalog-cat-name">${escapeHtml(g.label)}</span>
+                                <span class="catalog-cat-ico" aria-hidden="true">${icon(g.ic, 14)}</span>
+                                <span class="catalog-cat-text">
+                                  <span class="catalog-cat-name">${escapeHtml(g.label)}</span>
+                                  ${picked
+                                    ? `<span class="catalog-cat-sub is-picked" title="${picked} ${plural(picked, "позиция", "позиции", "позиций")} раздела в смете">${icon("check", 10)}${picked} · ${money(pickedSum)}</span>`
+                                    : `<span class="catalog-cat-sub">${escapeHtml(g.hint)}</span>`}
+                                </span>
                               </span>
                               ${/* Два числа — два смысла. Раньше в одном столбце стояло
                                     то «сколько в смете» (яркое), то «сколько в разделе»
                                     (бледное): «4» у Подготовки и «16» у Дистрибуции
                                     выглядели как размеры разделов. */""}
                               <span class="catalog-cat-nums">
-                                ${picked ? `<span class="catalog-cat-picked" title="${picked} ${plural(picked, "позиция", "позиции", "позиций")} уже в смете">${icon("check", 10)}${picked}</span>` : ""}
                                 <span class="catalog-cat-count${shownN ? "" : " is-zero"}"${q ? ` title="Найдено в разделе: ${shownN}"` : ""}>${shownN}</span>
                               </span>
                             </button>
@@ -23152,7 +23179,7 @@
                           ${/* Единственный подраздел не показываем — он повторял бы
                                 сам раздел. Но свой подраздел показываем и один: его
                                 завели нарочно, и без строки в него не положить позицию. */""}
-                          ${subs.length > 1 || subs.some(s => s.custom) ? `<div class="catalog-subgroups" data-subs-of="${g.id}">
+                          ${subs.length > 1 || subs.some(s => s.custom) ? `<div class="catalog-subgroups" data-subs-of="${g.id}" style="--c:${g.color}">
                             ${subs.map(s => {
                               const subTab = s.kind === "cat" ? `cat:${g.id}:${s.id}` : s.id;
                               return `
@@ -23209,8 +23236,8 @@
                         стал правильным местом. */""}
                   <button class="catalog-cat-item catalog-cat-config" onclick="app.openCatalogGroupsConfig()"
                     title="Скрыть ненужные разделы или завести свой">
-                    <span style="display:flex;align-items:center;gap:7px;min-width:0">
-                      <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="3" cy="8" r="1.4"/><circle cx="8" cy="8" r="1.4"/><circle cx="13" cy="8" r="1.4"/></svg>
+                    <span class="catalog-cat-label">
+                      <span class="catalog-cat-ico" aria-hidden="true">${icon("gear", 14)}</span>
                       <span>Настроить разделы</span>
                     </span>
                   </button>
@@ -27619,7 +27646,7 @@
           <div class="panel">
             <div class="section-title no-print client-hidden">
               <div>
-                <h1>Коммерческое предложение</h1>
+                <h1>${h1Icon("doc")}Коммерческое предложение</h1>
                 <p>Клиентская версия сметы с итогами, этапами и условиями.</p>
               </div>
 
@@ -28023,7 +28050,7 @@
           <div class="panel">
             <div class="section-title">
               <div>
-                <h1>Описание</h1>
+                <h1>${h1Icon("pencil")}Описание</h1>
                 <p>Заметки по сделке для команды: детали и договорённости.</p>
               </div>
             </div>
@@ -28037,7 +28064,7 @@
           <div class="panel">
             <div class="section-title">
               <div>
-                <h1>Версии сметы</h1>
+                <h1>${h1Icon("copy")}Версии сметы</h1>
                 <p>Сохраняй версию перед важными изменениями, чтобы к ней можно было вернуться.</p>
               </div>
 
@@ -29258,9 +29285,9 @@
           body = `
             <h2 class="mb-18">Кто клиент?</h2>
 
-            <div class="grid two" style="margin-bottom:18px">
-              <button class="tab ${w.clientMode === "new" ? "active" : ""}" onclick="app.wizardSetData('clientMode','new')">Новый клиент</button>
-              <button class="tab ${w.clientMode === "existing" ? "active" : ""}" onclick="app.wizardSetData('clientMode','existing')" ${!clients.length ? "disabled" : ""}>Из базы${clients.length ? ` (${clients.length})` : ""}</button>
+            <div class="wizard-seg" role="group" aria-label="Клиент сделки">
+              <button type="button" class="${w.clientMode === "new" ? "active" : ""}" aria-pressed="${w.clientMode === "new"}" onclick="app.wizardSetData('clientMode','new')">Новый клиент</button>
+              <button type="button" class="${w.clientMode === "existing" ? "active" : ""}" aria-pressed="${w.clientMode === "existing"}" onclick="app.wizardSetData('clientMode','existing')" ${!clients.length ? "disabled" : ""}>Из базы${clients.length ? `<span class="wizard-seg-n">${clients.length}</span>` : ""}</button>
             </div>
 
             ${w.clientMode === "new" ? `
@@ -29434,9 +29461,9 @@
           <div class="panel wizard-wrap${inModal ? " wizard-wrap--modal" : ""}" ${inModal ? "" : `style="margin-top:8px"`}>
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:24px">
               <h1 style="margin:0;font-size:22px">Новая сделка</h1>
-              ${inModal
-                ? `<button type="button" class="u-modal-close" onclick="app.cancelWizard()" aria-label="Закрыть" title="Закрыть">${icon("close", 14)}</button>`
-                : `<button class="btn small" onclick="app.cancelWizard()">Отмена</button>`}
+              ${/* Крестик и в окне, и на отдельной странице мастера: «Отмена» уже стоит
+                    внизу первого шага, вторая такая же сверху была лишней (12.12). */""}
+              <button type="button" class="u-modal-close" onclick="app.cancelWizard()" aria-label="Закрыть" title="Закрыть">${icon("close", 14)}</button>
             </div>
 
             <div class="wizard-progress">
@@ -30145,9 +30172,15 @@
             </ul>
             <button type="button" class="btn primary" onclick="app.go('plans')">Перейти на «Про»</button>
           </div>`;
-        if (!_supabase || !_adminSession) return `<div class="panel tm-empty">Чтобы работать с таймингом, войдите в аккаунт.</div>`;
+        /* Пустые состояния вкладки — тем же emptyState, что у соседних вкладок сделки:
+           одна серая строка в рамке выглядела недоделанной (обход 12.12). */
+        const tmEmpty = (o) => `<div class="panel"><div class="section-title"><div><h1>${h1Icon("calendar")}Тайминг</h1><p>План съёмочного дня по ссылке для группы.</p></div></div>${emptyState(o)}</div>`;
+        if (!_supabase || !_adminSession) return tmEmpty({ icon: "calendar", title: "Нужен вход в аккаунт",
+          text: "Тайминг хранится в облаке, чтобы группа видела его по ссылке. Войдите, и он соберётся из сметы.",
+          cta: { label: "Войти", onclick: "app.exitLocalModeAndLogin()" } });
         const pid = state.activeProjectId;
-        if (!pid) return `<div class="panel tm-empty">Сохраните сделку, чтобы собрать для неё тайминг.</div>`;
+        if (!pid) return tmEmpty({ icon: "calendar", title: "Сделка ещё не сохранена",
+          text: "Сохраните сделку, чтобы собрать для неё тайминг." });
         if (_tmFor !== pid && !_tmLoading) _tmLoadForProject(pid);
         if (_tmLoading || _tmFor !== pid) return `<div class="panel tm-empty">Загружаю тайминг…</div>`;
         if (_tmErr) return `<div class="panel tm-empty">${escapeHtml(_tmErr)} <button type="button" class="btn small" onclick="app.tmReload()">Повторить</button></div>`;
@@ -36037,8 +36070,8 @@ Email: _____________________              Email: _____________________
           <div class="panel">
             <div class="section-title">
               <div>
-                <h2 style="margin:0">Договор по сделке</h2>
-                <p class="u-meta" style="margin:4px 0 0">Здесь только договоры этой сделки.</p>
+                <h1>${h1Icon("contract")}Договор по сделке</h1>
+                <p>Здесь только договоры этой сделки.</p>
               </div>
               <button class="btn small no-print" onclick="app.go('contracts')">Все договоры</button>
             </div>

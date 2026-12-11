@@ -313,13 +313,13 @@ module.exports = async function ({ browser, baseUrl, test, shotDir }) {
       await page.evaluate(() => window.app.go("packages"));
       await page.waitForTimeout(600);
       const r = await page.evaluate(() => {
-        const btn = [...document.querySelectorAll(".section-title .toolbar button")]
-          .find(b => /Свой пакет/.test(b.innerText));
+        // с 12.12 «Сохранить смету как пакет» (на телефоне «Пакет из сметы»)
+        const btn = document.querySelector(".section-title .toolbar .pkg-from-est");
         const nav = document.querySelector(".catalog-cat-sidebar");
         return {
           visible: !!btn && btn.getBoundingClientRect().height > 0,
           tall: btn ? Math.round(btn.getBoundingClientRect().height) : 0,
-          inNav: /Свой пакет/.test(nav ? nav.innerText : ""),
+          inNav: !!(nav && nav.querySelector(".pkg-from-est")),
         };
       });
       assert(r.visible, "«Свой пакет» не виден на телефоне");

@@ -336,7 +336,7 @@ module.exports = async function ({ browser, baseUrl, test }) {
           const grp = oc.match(/app\.(?:toggleCatalogGroup|catalogNavClick)\('([^']+)'\)/);
           if (!tab && !grp) return null;
           const clone = b.cloneNode(true);
-          clone.querySelectorAll(".catalog-cat-count, .catalog-cat-picked").forEach((c) => c.remove());
+          clone.querySelectorAll(".catalog-cat-count, .catalog-cat-picked, .catalog-cat-sub").forEach((c) => c.remove());   // вторая строка раздела (подсказка или «в смете») — не название
           const label = clone.textContent.replace(/▶/g, "").replace(/\s+/g, " ").trim();
           return { id: tab ? tab[1] : "grp:" + grp[1], group: !tab, label };
         })
@@ -403,7 +403,10 @@ module.exports = async function ({ browser, baseUrl, test }) {
         .map((b) => {
           const m = (b.getAttribute("onclick") || "").match(/setPkgCatFilter\('([^']+)'\)/);
           const first = b.querySelector("span");
-          return m ? { id: m[1], label: (first ? first.textContent : "").replace(/\s+/g, " ").trim() } : null;
+          // вторая строка раздела («от 10 500 ₽», с 12.12) — не подпись
+          const clone = first ? first.cloneNode(true) : null;
+          if (clone) clone.querySelectorAll(".catalog-cat-sub").forEach((x) => x.remove());
+          return m ? { id: m[1], label: (clone ? clone.textContent : "").replace(/\s+/g, " ").trim() } : null;
         })
         .filter(Boolean)
     );
@@ -8187,7 +8190,7 @@ module.exports = async function ({ browser, baseUrl, test }) {
       const nav = await p.evaluate(() => [...document.querySelectorAll("#appContent .catalog-cat-item[data-group]")].map((b) => ({
         g: b.dataset.group, size: +b.dataset.groupSize,
         count: +(b.querySelector(".catalog-cat-count")?.textContent || -1),
-        picked: b.querySelector(".catalog-cat-picked")?.textContent.trim() || "",
+        picked: b.querySelector(".catalog-cat-sub.is-picked")?.textContent.trim() || "",   // с 12.12 «в смете» — второй строкой раздела, с суммой
       })));
       const off = nav.filter((x) => x.count !== x.size);
       assertEqual(off.length, 0, "число у раздела не равно его размеру: " + JSON.stringify(off));
@@ -8815,11 +8818,11 @@ module.exports = async function ({ browser, baseUrl, test }) {
       await m.page.waitForTimeout(500);
       const r = await m.page.evaluate(() => {
         const h1 = document.querySelector("#appContent .section-title h1").getBoundingClientRect();
-        const add = [...document.querySelectorAll("#appContent .section-title .btn")].find((x) => /Свой пакет/.test(x.textContent)).getBoundingClientRect();
+        const add = document.querySelector("#appContent .section-title .pkg-from-est").getBoundingClientRect();   // с 12.12 «Сохранить смету как пакет»
         const card = document.querySelector("#appContent .package-card").getBoundingClientRect();
         return { sameRow: add.top < h1.bottom, cardTop: Math.round(card.top + window.scrollY) };
       });
-      assert(r.sameRow, "на телефоне «Свой пакет» снова отдельной строкой под заголовком");
+      assert(r.sameRow, "на телефоне «Пакет из сметы» снова отдельной строкой под заголовком");
       assert(r.cardTop < 460, "на телефоне первый пакет начинается слишком низко: " + r.cardTop + "px");
     } finally {
       await m.context.close();

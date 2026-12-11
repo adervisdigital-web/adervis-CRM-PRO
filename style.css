@@ -12710,3 +12710,129 @@ button.summary-adjust-row:hover { background: rgb(var(--primary-rgb) / .06); bor
     border-radius: var(--r-pill); background: var(--line);
   }
 }
+
+/* ── Меню «+» (компьютер и телефон): оттенки значков из токенов (12.12.2026) ──
+   Были литералы rgba и #c4b5fd прямо в разметке: в светлой теме бледно-сиреневый
+   значок на белом почти пропадал, а «Новая сделка» шла со звездой («избранное»).
+   Значок сделки теперь чек-лист сметы, как у «Сметы» в меню. */
+.global-add-menu-item .icon[data-tone="deal"]   { background: var(--tint-violet-bg); color: var(--primary-text); }
+.global-add-menu-item .icon[data-tone="in"]     { background: var(--tint-green-bg);  color: var(--text-success); }
+.global-add-menu-item .icon[data-tone="out"]    { background: color-mix(in srgb, var(--red) 14%, transparent); color: var(--text-danger); }
+.global-add-menu-item .icon[data-tone="task"]   { background: var(--tint-cyan-bg);   color: var(--tint-cyan); }
+.global-add-menu-item .icon[data-tone="client"] { background: var(--tint-amber-bg);  color: var(--tint-amber); }
+
+/* ── Мастер «Новая сделка»: «Новый клиент / Из базы» одной дорожкой (12.12.2026) ──
+   Было две отдельные большие таблетки, ни на что в продукте не похожие. Теперь как
+   переключатели в «Финансах»: дорожка на --panel2, выбранное — заливка --primary. */
+.wizard-seg { display: flex; gap: 4px; padding: 4px; margin-bottom: 18px;
+  border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--panel2); }
+.wizard-seg > button {
+  flex: 1 1 0; min-height: 40px; padding: 8px 12px; border: 0; border-radius: var(--r-md);
+  background: none; color: var(--muted); font: inherit; font-size: 14px; font-weight: 650; cursor: pointer;
+  transition: background var(--dur-1), color var(--dur-1);
+}
+.wizard-seg > button:hover:not(.active):not(:disabled) { color: var(--text); background: rgb(var(--primary-rgb) / .08); }
+.wizard-seg > button.active { background: var(--primary); color: var(--on-color); box-shadow: var(--glow-sm); }
+.wizard-seg > button:disabled { opacity: .45; cursor: not-allowed; }
+.wizard-seg .wizard-seg-n { opacity: .7; font-weight: 600; margin-left: 4px; }
+
+/* ── Разделы каталога: цвет раздела, подсказка и деньги в смете (12.12.2026) ──
+   Артём: «это не примитивные блоки? можно красиво и функционально улучшить».
+   Раскладка та же (колонка слева, раскрытие подразделов), поверх неё:
+   — значок в плашке цвета раздела (--c ставит разметка из CATALOG_GROUPS.color);
+   — вторая строка: что внутри раздела, а если из него уже есть позиции в смете —
+     «✓ 4 · 21 500 ₽», сколько раздел даёт смете;
+   — выбранный раздел и «вы здесь» при прокрутке подсвечены его цветом с полосой. */
+.catalog-cat-item--group { min-height: 50px; padding: 7px 10px; position: relative; }
+.catalog-cat-item--group .catalog-cat-label { gap: 8px; }
+.catalog-cat-item--group .catalog-cat-ico {
+  width: 28px; height: 28px; flex: 0 0 28px; align-items: center; justify-content: center;
+  border-radius: var(--r-sm); color: var(--c);
+  background: color-mix(in srgb, var(--c) 15%, transparent);
+  transition: background var(--dur-2) var(--ease-out), transform var(--dur-2) var(--ease-spring);
+}
+.catalog-cat-item--group:hover .catalog-cat-ico { background: color-mix(in srgb, var(--c) 24%, transparent); transform: scale(1.06); }
+.catalog-cat-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.catalog-cat-item--group .catalog-cat-name { color: var(--text); font-weight: 650; line-height: 1.25; }
+.catalog-cat-sub {
+  font-size: 11px; font-weight: 500; line-height: 1.25; color: var(--muted);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.catalog-cat-sub.is-picked {
+  display: inline-flex; align-items: center; gap: 3px;
+  color: var(--text-success); font-weight: 700; font-variant-numeric: tabular-nums;
+}
+.catalog-cat-item--group.active {
+  background: color-mix(in srgb, var(--c) 13%, transparent); color: var(--text);
+  box-shadow: inset 3px 0 0 var(--c);
+}
+.catalog-cat-item--group.active .catalog-cat-count { background: color-mix(in srgb, var(--c) 24%, transparent); color: var(--text); opacity: 1; }
+.catalog-cat-item--group.is-here:not(.active) {
+  background: color-mix(in srgb, var(--c) 7%, transparent); box-shadow: inset 2px 0 0 var(--c);
+}
+@media (prefers-reduced-motion: reduce) { .catalog-cat-item--group:hover .catalog-cat-ico { transform: none; } }
+/* На телефоне разделы живут в шторке, и все 22 строки должны поместиться целиком
+   (сторож «каталог на телефоне: разделы не уезжают»): вторая строка там не нужна,
+   высота прежняя, цветная плашка значка остаётся. */
+@media (max-width: 768px) {
+  .catalog-cat-item--group { min-height: 46px; padding: 6px 10px; }
+  .catalog-cat-item--group .catalog-cat-sub:not(.is-picked) { display: none; }
+  .catalog-cat-item--group .catalog-cat-ico { width: 26px; height: 26px; flex-basis: 26px; }
+}
+/* «Все», «Избранное», «Скрытые» — той же сеткой, что разделы: значок в нейтральной
+   плашке 28px, текст на одной линии с названиями разделов. */
+.catalog-cat-item--quick { min-height: 40px; padding: 6px 10px; }
+.catalog-cat-item--quick .catalog-cat-label { gap: 8px; }
+.catalog-cat-item--quick .catalog-cat-ico {
+  width: 28px; height: 28px; flex: 0 0 28px; align-items: center; justify-content: center;
+  border-radius: var(--r-sm); background: var(--panel2); color: var(--muted);
+}
+.catalog-cat-item--quick.active .catalog-cat-ico { background: rgb(var(--primary-rgb) / .2); color: var(--primary-on-tint); }
+@media (max-width: 768px) { .catalog-cat-item--quick .catalog-cat-ico { width: 26px; height: 26px; flex-basis: 26px; } }
+/* «Настроить разделы» — шестерёнка (настройка), а не три точки («ещё действия»);
+   значок в той же 28-пиксельной колонке, что плашки разделов (12.12.2026). */
+.catalog-cat-config .catalog-cat-label { gap: 8px; }
+.catalog-cat-config .catalog-cat-ico { width: 28px; flex: 0 0 28px; justify-content: center; }
+/* Подразделы — вровень с названием своего раздела, с тонкой линией его цвета слева:
+   раньше стояли левее названий и читались оторванными от раздела. */
+.catalog-subgroups { position: relative; }
+.catalog-subgroups::before {
+  content: ""; position: absolute; left: 33px; top: 4px; bottom: 4px; width: 2px;
+  border-radius: var(--r-pill); background: color-mix(in srgb, var(--c, var(--muted)) 38%, transparent);
+}
+.catalog-subgroups .catalog-subgroup { padding-left: 56px; }
+.catalog-subgroups .catalog-subgroup.active { background: color-mix(in srgb, var(--c, var(--primary)) 12%, transparent); color: var(--text); opacity: 1; }
+@media (max-width: 768px) {
+  .catalog-subgroups::before { left: 29px; }
+  .catalog-subgroups .catalog-subgroup { padding-left: 50px; }
+  .catalog-cat-item--quick { min-height: 46px; }
+  .catalog-cat-config .catalog-cat-ico { width: 26px; flex-basis: 26px; }
+}
+
+/* ── «Сохранить смету как пакет» вместо шаблонной «+ Свой пакет» (12.12.2026) ──
+   Артём: «кнопка шаблонная с плюсом, переделать кнопку и надпись». Спокойная
+   кнопка-карточка: значок коробки в плашке, действие словами, под ним — что войдёт
+   (число позиций и сумма сметы). Без свечения: на экране это не единственный акцент. */
+.pkg-from-est {
+  display: inline-flex; align-items: center; gap: 10px; min-height: 48px; padding: 7px 14px 7px 8px;
+  border: 1px solid rgb(var(--primary-rgb) / .35); border-radius: var(--r-lg);
+  background: var(--panel2); color: var(--text); font: inherit; text-align: left; cursor: pointer;
+  transition: border-color var(--dur-1), background var(--dur-1), transform var(--dur-2) var(--ease-out);
+}
+.pkg-from-est:hover:not(:disabled) { border-color: rgb(var(--primary-rgb) / .7); background: rgb(var(--primary-rgb) / .1); transform: translateY(-1px); }
+.pkg-from-est:active:not(:disabled) { transform: none; }
+.pkg-from-est:disabled { cursor: not-allowed; opacity: .6; border-color: var(--line); }
+.pkg-from-est-ic {
+  width: 32px; height: 32px; flex: 0 0 32px; display: grid; place-items: center;
+  border-radius: var(--r-sm); background: var(--tint-violet-bg); color: var(--primary-text);
+}
+.pkg-from-est-txt { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.pkg-from-est-txt b { font-size: 13px; font-weight: 700; line-height: 1.25; white-space: nowrap; }
+.pkg-from-est-txt small { font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pkg-from-est-short { display: none; }
+@media (max-width: 640px) {
+  .pkg-from-est { min-height: 44px; padding: 6px 12px 6px 6px; gap: 8px; }
+  .pkg-from-est-ic { width: 30px; height: 30px; flex-basis: 30px; }
+  .pkg-from-est-long, .pkg-from-est-txt small { display: none; }
+  .pkg-from-est-short { display: inline; }
+}
