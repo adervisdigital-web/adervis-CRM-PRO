@@ -5307,13 +5307,25 @@
       .deal-list-client { flex: 0 0 110px; }
     }
     @media (max-width: 640px) {
+      /* Строка списка в два яруса (аудит 08.12, Б3): в один ряд точка, этап 108px,
+         сумма и кнопка шага съедали всю ширину, и названию оставалось 0px.
+           ●  Название сделки ............ 124 500 ₽
+              [этап]  12.01.2027      [След. шаг] */
+      .deal-list-row {
+        display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto;
+        grid-template-areas: "dot name name budget" "cb status dl act";
+        gap: 6px 8px; padding: 11px 12px;
+      }
+      .deal-list-row .health-dot { grid-area: dot; }
+      .deal-list-row .crm-cb { grid-area: cb; }
+      .deal-list-name { grid-area: name; font-size: 14px; }
+      .deal-list-budget { grid-area: budget; text-align: right; }
+      .deal-list-row .status-pill { grid-area: status; flex: none; justify-self: start; }
+      .deal-list-deadline { grid-area: dl; text-align: left; }
       .deal-list-client { display: none; }
-      .deal-list-deadline { display: none; }
       /* На мобиле actions — минимальные: только кнопка действия, без Ред. */
-      .deal-list-actions { flex: 0 0 auto; gap: 4px; }
+      .deal-list-actions { grid-area: act; gap: 4px; }
       .deal-list-actions .btn.small { display: none; }
-      .deal-list-budget { flex: 0 0 72px; }
-      .deal-list-name { font-size: 13px; }
       /* Панель — меньше паддинг на мобиле */
       .panel { padding: 12px; }
     }
