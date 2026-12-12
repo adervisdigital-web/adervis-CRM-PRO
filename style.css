@@ -2320,7 +2320,7 @@
     .client-card-contacts { flex: 0 0 auto; display: inline-flex; gap: 4px; }
     .client-contact {
       width: 28px; height: 28px; display: grid; place-items: center;
-      border-radius: var(--r-pill); border: 1px solid var(--line); color: var(--muted);
+      border-radius: var(--r-sm); border: 1px solid var(--line); color: var(--muted);
       transition: color var(--dur-1), border-color var(--dur-1), background var(--dur-1);
     }
     .client-contact:hover, .client-contact:focus-visible { color: var(--primary-text); border-color: rgb(var(--primary-rgb) / .5); background: rgb(var(--primary-rgb) / .1); }
@@ -3266,7 +3266,7 @@
       font-size: 12.5px; font-variant-numeric: tabular-nums; color: var(--text);
     }
     .work-date-x {
-      width: 24px; height: 24px; border: 0; border-radius: 50%; background: transparent; color: var(--muted);
+      width: 24px; height: 24px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--muted);
       display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
       transition: background var(--dur-1), color var(--dur-1);
     }
@@ -4850,7 +4850,7 @@
       font-size: 12.5px; font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap;
     }
     .db-chart-nav-btn {
-      width: 26px; height: 26px; border-radius: var(--r-pill); border: 0;
+      width: 26px; height: 26px; border-radius: var(--r-sm); border: 0;
       background: transparent; color: var(--muted); cursor: pointer;
       display: flex; align-items: center; justify-content: center; flex: 0 0 auto;
       transition: background var(--dur-1), color var(--dur-1);
@@ -8681,7 +8681,7 @@
     /* ── HELP BUTTON ─────────────────────────────── */
     .help-btn {
       border: 1px solid var(--line); background: none;
-      color: var(--muted); border-radius: 50%;
+      color: var(--muted); border-radius: var(--r-sm);
       width: 30px; height: 30px; font-size: 14px; font-weight: 900;
       cursor: pointer; display: flex; align-items: center; justify-content: center;
       transition: var(--dur-1);
@@ -8733,7 +8733,7 @@
     }
     .kb-new-card:hover { border-color: var(--primary-on-tint); color: var(--primary-on-tint); background: rgb(var(--primary-rgb) / .06); }
     .kb-new-icon {
-      width: 44px; height: 44px; border-radius: 50%;
+      width: 44px; height: 44px; border-radius: var(--r-md);
       background: var(--primary-bg);
       display: flex; align-items: center; justify-content: center;
       font-size: 22px; font-weight: 400; color: var(--primary-on-tint); transition: var(--dur-1);
@@ -8908,7 +8908,7 @@
     .dpx-sheet-title { display: grid; gap: 2px; min-width: 0; }
     .dpx-sheet-title b { font-size: 16px; }
     .dpx-sheet-title span { font-size: 13px; color: var(--muted); }
-    .dpx-x { flex: 0 0 auto; width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 0; border-radius: var(--r-pill); background: var(--panel2); color: var(--muted); cursor: pointer; }
+    .dpx-x { flex: 0 0 auto; width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 0; border-radius: var(--r-sm); background: var(--panel2); color: var(--muted); cursor: pointer; }
     .is-sheet .dpx-head { margin-bottom: 8px; }
     .is-sheet .dpx-title { font-size: 17px; }
     .is-sheet .dpx-nav { width: 44px; height: 44px; border-radius: var(--r-lg); }
@@ -10161,7 +10161,7 @@ body.portal-mode .nav { display: none !important; }
   align-items: center;
   justify-content: center;
   border: none;
-  border-radius: var(--r-pill);
+  border-radius: var(--r-sm);
   background: var(--panel2);
   color: var(--muted);
   cursor: pointer;

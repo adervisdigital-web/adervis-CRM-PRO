@@ -9,7 +9,7 @@
          номер сборки уже есть, уже поднимается на каждый выпуск и уже проверяется
          CI (без нового CACHE_NAME правка не доедет до людей, см. .github/workflows).
          Сторож в tests/suites/assets.js держит эти два числа в согласии. */
-      const APP_BUILD = 496;
+      const APP_BUILD = 497;
       const APP_VERSION = "4." + APP_BUILD;
       /* Загрузочный экран (#boot в index.html) уходит по знаку отсюда: «сессия есть, данные
          грузятся» (не держим дольше 1,6 с, дальше свой скелетон) и «готово». Без знака он
@@ -27501,11 +27501,33 @@
 
             ${/* Три счётчика с однозначным числом растягивались на треть страницы
                   каждый — та же правка, что и в «Задачах». */""}
-            <div class="grid three tiles-compact">
-              <div class="calc-box"><h3>Участников</h3><div class="price">${state.team.length}</div></div>
-              <div class="calc-box"><h3>Выплачено</h3><div class="price" style="color:var(--text-success)">${money(f.teamPayoutsPaid)}</div></div>
-              <div class="calc-box"><h3>Остаток</h3><div class="price" style="color:${f.teamPayouts - f.teamPayoutsPaid > 0 ? "var(--red)" : "var(--muted)"}">${money(Math.max(0, f.teamPayouts - f.teamPayoutsPaid))}</div></div>
-            </div>
+            ${/* 12.12: те же карточки, что на «Финансах» (цветная кромка, подпись,
+                  полоса выплат), а не серые коробки calc-box — одна вкладка от другой
+                  отличалась видом при одинаковом смысле. */""}
+            ${(() => {
+              const left = Math.max(0, f.teamPayouts - f.teamPayoutsPaid);
+              const pct = f.teamPayouts > 0 ? Math.min(100, Math.round(f.teamPayoutsPaid / f.teamPayouts * 100)) : 0;
+              const roles = new Set(state.team.map(m => String(m.role || "").trim()).filter(Boolean)).size;
+              return `<div class="grid three tiles-compact team-tiles">
+                <div class="fin-card profit-card">
+                  <h3>Участников</h3>
+                  <div class="fin-amount">${state.team.length}</div>
+                  <div class="fin-sub">${state.team.length ? (roles ? `${roles} ${plural(roles, "роль", "роли", "ролей")}` : "роли не указаны") : "пока никого"}</div>
+                </div>
+                <div class="fin-card ${f.teamPayoutsPaid > 0 ? "income-card" : ""}">
+                  <h3>Выплачено</h3>
+                  <div class="fin-amount" style="color:${f.teamPayoutsPaid > 0 ? "var(--text-success)" : "var(--muted)"}">${money(f.teamPayoutsPaid)}</div>
+                  ${f.teamPayouts > 0
+                    ? `<div class="fin-sub">${pct}% от ${money(f.teamPayouts)}</div><div class="deal-pay-bar" style="margin-top:8px;width:100%"><div class="deal-pay-fill" style="width:${pct}%"></div></div>`
+                    : `<div class="fin-sub">ставки не заданы</div>`}
+                </div>
+                <div class="fin-card ${left > 0 ? "expense-card" : ""}">
+                  <h3>Остаток</h3>
+                  <div class="fin-amount" style="color:${left > 0 ? "var(--text-warning)" : "var(--muted)"}">${money(left)}</div>
+                  <div class="fin-sub">${left > 0 ? "к выплате команде" : f.teamPayouts > 0 ? "всё выплачено" : "нечего выплачивать"}</div>
+                </div>
+              </div>`;
+            })()}
 
             <div class="grid three" style="margin-top:18px">
               ${state.team.length ? state.team.map(renderTeamCard).join("") : emptyState({
