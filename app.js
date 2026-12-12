@@ -9,7 +9,7 @@
          номер сборки уже есть, уже поднимается на каждый выпуск и уже проверяется
          CI (без нового CACHE_NAME правка не доедет до людей, см. .github/workflows).
          Сторож в tests/suites/assets.js держит эти два числа в согласии. */
-      const APP_BUILD = 497;
+      const APP_BUILD = 498;
       const APP_VERSION = "4." + APP_BUILD;
       /* Загрузочный экран (#boot в index.html) уходит по знаку отсюда: «сессия есть, данные
          грузятся» (не держим дольше 1,6 с, дальше свой скелетон) и «готово». Без знака он
@@ -4749,7 +4749,7 @@
       /* ─── GLOBAL SEARCH ─── */
       function openSearch() {
         const m = document.getElementById("searchModal");
-        if (m) { m.style.display = "flex"; setTimeout(() => { const i = document.getElementById("searchInput"); if(i){i.value="";i.focus();} runSearch(""); }, 10); }
+        if (m) { m.style.display = "flex"; setTimeout(() => { const i = document.getElementById("searchInput"); if(i){i.value=""; i.placeholder = window.matchMedia("(max-width: 768px)").matches ? "Сделки, клиенты, задачи…" : "Поиск по сделкам, клиентам, задачам..."; i.focus();} runSearch(""); }, 10); }
       }
       function closeSearch() {
         const m = document.getElementById("searchModal");
@@ -16877,6 +16877,15 @@
         let s = null;
         const isSheet = (el) => { const r = el.getBoundingClientRect(); return r.bottom >= window.innerHeight - 2 && r.width >= window.innerWidth - 2; };
         const reset = (el) => { el.style.transition = ""; el.style.transform = ""; el.style.animation = ""; };
+        // Ближайший к пальцу блок, который действительно прокручивается (вплоть до самой шторки).
+        const _scrollerIn = (el, sheet) => {
+          for (let n = el; n && n !== sheet.parentElement; n = n.parentElement) {
+            if (n.nodeType !== 1) continue;
+            const oy = getComputedStyle(n).overflowY;
+            if ((oy === "auto" || oy === "scroll") && n.scrollHeight > n.clientHeight + 1) return n;
+          }
+          return null;
+        };
         document.addEventListener("touchstart", (e) => {
           s = null;
           if (e.touches.length !== 1) return;
@@ -16884,7 +16893,11 @@
           if (!sheet || !isSheet(sheet) || e.target.closest("input, textarea, select, [contenteditable], .dpx")) return;
           const y = e.touches[0].clientY;
           const fromHead = y - sheet.getBoundingClientRect().top < 64;
-          const scroller = fromHead ? null : (e.target.closest(".mobile-nav-sheet-list, .mobile-nav-sheet-config-list") || sheet);
+          // Прокручивается не список, а сама шторка (или другой блок внутри):
+          // раньше смотрели на .mobile-nav-sheet-list, у которого scrollTop всегда 0,
+          // и движение пальца вниз в пролистанном списке тянуло шторку закрываться
+          // вместо прокрутки назад (Артём 12.12: «меню должно хорошо листаться»).
+          const scroller = fromHead ? null : _scrollerIn(e.target, sheet);
           if (scroller && scroller.scrollTop > 0) return;
           s = { sheet, scroller, y0: y, dy: 0, t0: Date.now(), on: false };
         }, { passive: true });

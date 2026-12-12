@@ -2587,6 +2587,42 @@ module.exports = async function ({ browser, baseUrl, test, shotDir }) {
     }
   });
 
+  await test("телефон: пролистанная шторка «Разделы» листается назад, а не тянется закрываться", async () => {
+    // 12.12 (Артём: «меню должно хорошо листаться»): прокручивается сама шторка, а жест
+    // проверял scrollTop внутреннего списка (всегда 0) — палец вниз тянул шторку прочь.
+    const { context, page } = await bootLocal(browser, baseUrl, { width: 390, height: 520, seedDemo: true, touch: true, reducedMotion: false });
+    try {
+      await page.evaluate(() => window.app.openMobileSheet("nav"));
+      await page.waitForSelector(".mobile-nav-sheet", { timeout: 3000 });
+      await page.waitForTimeout(400);
+      const r = await page.evaluate(async () => {
+        const sheet = document.querySelector(".mobile-nav-sheet");
+        const canScroll = sheet.scrollHeight > sheet.clientHeight + 1;
+        sheet.scrollTop = 120;
+        const scrolled = sheet.scrollTop;
+        const items = [...sheet.querySelectorAll(".mobile-nav-sheet-list .sidebar-nav-item")];
+        const it = items[Math.floor(items.length / 2)];
+        const b = it.getBoundingClientRect(), x = b.left + 20, y0 = b.top + 10;
+        const fire = (type, y) => {
+          const t = new Touch({ identifier: 2, target: it, clientX: x, clientY: y });
+          it.dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: true, touches: type === "touchend" ? [] : [t], targetTouches: type === "touchend" ? [] : [t], changedTouches: [t] }));
+        };
+        fire("touchstart", y0);
+        let moved = "";
+        for (let i = 1; i <= 8; i++) { await new Promise((ok) => setTimeout(ok, 16)); fire("touchmove", y0 + 25 * i); moved = moved || sheet.style.transform; }
+        fire("touchend", y0 + 200);
+        await new Promise((ok) => setTimeout(ok, 400));
+        return { canScroll, scrolled, moved, open: !!document.querySelector(".mobile-nav-sheet") };
+      });
+      assert(r.canScroll, "на экране 390×520 список разделов должен прокручиваться — проверка не имеет смысла");
+      assert(r.scrolled > 0, "шторку не удалось пролистать для проверки");
+      assertEqual(r.moved, "", "палец вниз в пролистанном списке потянул шторку вместо прокрутки");
+      assert(r.open, "пролистанная шторка закрылась от движения пальца вниз");
+    } finally {
+      await context.close();
+    }
+  });
+
   await test("телефон: шапка сделки прилипает строкой вкладок, «Каталог ▾» не уходит под нижнюю панель", async () => {
     const { context, page } = await bootLocal(browser, baseUrl, { width: 390, height: 700, seedDemo: true, touch: true });
     try {
