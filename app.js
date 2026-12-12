@@ -9,7 +9,7 @@
          номер сборки уже есть, уже поднимается на каждый выпуск и уже проверяется
          CI (без нового CACHE_NAME правка не доедет до людей, см. .github/workflows).
          Сторож в tests/suites/assets.js держит эти два числа в согласии. */
-      const APP_BUILD = 495;
+      const APP_BUILD = 496;
       const APP_VERSION = "4." + APP_BUILD;
       /* Загрузочный экран (#boot в index.html) уходит по знаку отсюда: «сессия есть, данные
          грузятся» (не держим дольше 1,6 с, дальше свой скелетон) и «готово». Без знака он
@@ -16099,7 +16099,9 @@
           const cx = gw * i + gw / 2, x = r1(cx - bw / 2);
           const ih = b.inc ? Math.max(b.inc * s, 1.5) : 0, eh = b.exp ? Math.max(b.exp * s, 1.5) : 0;
           const tip = `${b.title}: ${b.inc ? "+" + money(b.inc) : "поступлений нет"}${b.exp ? " · −" + money(b.exp) : ""}`;
-          if (i % every === 0 || (byDay && b.first)) labels.push(`<span style="left:${r1(cx / W * 100)}%">${escapeHtml(b.label)}</span>`);
+          // Голое «12» под столбиком читалось как что угодно: у первой подписи и у 1-го числа — месяц.
+          const lbl = byDay && (b.first || !labels.length) ? `${b.label} ${MN[new Date(b.from + "T00:00:00").getMonth()]}` : b.label;
+          if (i % every === 0 || (byDay && b.first)) labels.push(`<span style="left:${r1(cx / W * 100)}%">${escapeHtml(lbl)}</span>`);
           return `<g class="fin-flow-col" style="--i:${Math.min(i, 40)}" onclick="app.setGFinRange('${b.from}','${b.to}')">
             <title>${escapeHtml(tip)}</title>
             <rect class="fin-flow-hit" x="${r1(gw * i)}" y="0" width="${r1(gw)}" height="${H}"/>
@@ -23315,7 +23317,7 @@
                             onclick="event.stopPropagation();app.createCustomItemIn(this.dataset.section)"
                             title="Своя позиция в «${escapeHtml(where)}»" aria-label="Добавить свою позицию в «${escapeHtml(where)}»">${icon("plus", 13)}</button>`;
                         return `
-                          <div class="catalog-cat-row ${g.id === "money" ? "danger" : ""}">
+                          <div class="catalog-cat-row is-grp ${g.id === "money" ? "danger" : ""}" style="--c:${g.color}">
                             <button class="catalog-cat-item catalog-cat-item--group ${g.id === "money" ? "danger" : ""} ${active ? "active" : ""} ${picked ? "has-picked" : ""}"
                               style="--c:${g.color}"
                               data-group="${g.id}" data-group-size="${list.length}" data-open="${open ? "1" : "0"}"
@@ -23370,7 +23372,7 @@
                     return `<div class="catalog-cat-group" style="margin-top:6px;padding-top:6px;border-top:1px solid var(--line)">
                       ${cgs.map(cg => {
                         const n = Object.keys(assigned).filter(k => assigned[k] === cg.id).length;
-                        return `<div class="catalog-cat-row"><button class="catalog-cat-item catalog-cat-item--group ${state.tab === cg.id ? "active" : ""}"
+                        return `<div class="catalog-cat-row is-grp" style="--c:${cg.color || "var(--primary2)"}"><button class="catalog-cat-item catalog-cat-item--group ${state.tab === cg.id ? "active" : ""}"
                           style="--c:${cg.color || "var(--primary2)"}" onclick="app.setTab('${escapeHtml(cg.id)}')" title="Свой раздел">
                           <span class="catalog-cat-label">
                             <span class="catalog-cat-chev" aria-hidden="true"></span>
@@ -27693,13 +27695,6 @@
           ...(_googleCalEvents || []).map(ev => ({ type: "Google", title: ev.title, date: ev.date, meta: "Личный Google Calendar", clickable: false, htmlLink: ev.htmlLink }))
         ].sort((a, b) => String(a.date).localeCompare(String(b.date)));
 
-        function calDateClass(date) {
-          if (date < today) return "color:var(--text-danger)";
-          const diff = (new Date(date) - new Date(today)) / 86400000;
-          if (diff <= 3) return "color:var(--text-warning)";
-          return "color:var(--muted)";
-        }
-
         return `
           <div class="panel">
             <div class="section-title">
@@ -27717,31 +27712,38 @@
                     рядом и перечислены (поступления, расходы, дедлайн). */""}
               <div class="toolbar no-print">
                 <button class="btn primary" onclick="app.createTaskOnDate()" title="Задача с датой попадёт в этот календарь">${icon("plus", 13)} Задача на дату</button>
-                <button class="btn" onclick="app.openFinanceModal('payment')" title="Записать поступление по этой сделке">+ Поступление</button>
+                <button class="btn" onclick="app.openFinanceModal('payment')" title="Записать поступление по этой сделке">${icon("plus", 13)} Поступление</button>
               </div>
             </div>
 
-            <div class="list">
-              ${events.length ? events.map(event => `
-                <article class="calendar-card" ${event.clickable ? `style="cursor:pointer" onclick="app.openTaskModal('${event.taskId}')" title="Открыть задачу"` : (event.htmlLink ? `style="cursor:pointer" onclick="window.open('${escapeHtml(event.htmlLink)}','_blank')" title="Открыть в Google Calendar"` : "")}>
-                  <div class="line-head">
-                    <div>
-                      <h3>${escapeHtml(event.title)}</h3>
-                      <p>${escapeHtml(event.meta)}</p>
-                    </div>
-                    <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">
-                      <span class="status-pill" style="font-size:12px">${escapeHtml(event.type)}</span>
-                      <span style="font-size:12px;font-weight:700;${calDateClass(event.date)}">${event.date === today ? "Сегодня" : escapeHtml(formatDate(event.date))}</span>
-                    </div>
-                  </div>
-                </article>
-              `).join("") : emptyState({
+            ${/* 12.12: события строками как «Ближайшие» в общем календаре — плитка даты
+                  цвета события, сумма справа; раньше серые карточки с плашкой типа и датой
+                  мелким шрифтом в углу, глаз не находил, что когда. */""}
+            ${events.length ? (() => {
+              const MN = ["янв","фев","мар","апр","май","июн","июл","авг","сен","окт","ноя","дек"];
+              const C = { "Проект": ["var(--red)", "var(--text-danger)"], "Задача": ["var(--blue)", "var(--text-info)"], "Платёж": ["var(--green)", "var(--text-success)"], "Расход": ["var(--orange)", "var(--text-warning)"], "Google": ["var(--primary)", "var(--primary-text)"] };
+              const row = (ev) => {
+                const d = new Date(String(ev.date).slice(0, 10) + "T00:00:00"), c = C[ev.type] || C.Google;
+                const when = ev.date === today ? "сегодня" : ev.date < today ? "прошло" : (() => { const n = Math.round((d - new Date(today + "T00:00:00")) / 864e5); return n === 1 ? "завтра" : `через ${n} ${plural(n, "день", "дня", "дней")}`; })();
+                const money_ = ev.type === "Платёж" || ev.type === "Расход";
+                const act = ev.clickable ? `onclick="app.openTaskModal('${ev.taskId}')" title="Открыть задачу"` : (ev.htmlLink ? `onclick="window.open('${escapeHtml(ev.htmlLink)}','_blank','noopener')" title="Открыть в Google Calendar"` : "");
+                return `<${act ? "button type=\"button\"" : "div"} class="cal-up-row deal-cal-row${ev.date < today ? " is-past" : ""}" style="--c:${c[0]}" ${act}>
+                  <span class="cal-up-date"><b>${isNaN(d) ? "?" : d.getDate()}</b><small>${isNaN(d) ? "" : MN[d.getMonth()]}</small></span>
+                  <span class="cal-up-text"><b title="${escapeHtml(ev.title)}">${escapeHtml(ev.title)}</b><small>${escapeHtml(ev.type)} · ${when}${!money_ && ev.meta ? " · " + escapeHtml(ev.meta) : ""}</small></span>
+                  ${money_ ? `<b class="cal-up-sum" style="color:${c[1]}">${ev.type === "Платёж" ? "+" : "−"}${escapeHtml(ev.meta)}</b>` : ""}
+                </${act ? "button" : "div"}>`;
+              };
+              const past = events.filter(e => e.date < today), next = events.filter(e => e.date >= today);
+              return `<div class="deal-cal-list">
+                ${next.length ? `<div class="deal-cal-group"><span class="deal-cal-label">Впереди · ${next.length}</span>${next.map(row).join("")}</div>` : ""}
+                ${past.length ? `<div class="deal-cal-group"><span class="deal-cal-label">Прошло · ${past.length}</span>${past.map(row).join("")}</div>` : ""}
+              </div>`;
+            })() : emptyState({
                 icon: "calendar",
                 title: "Дат пока нет",
                 text: "Добавьте задачу с дедлайном, и она появится здесь.",
                 cta: { label: "Задача", ic: "plus", onclick: "app.createTask()" }
               })}
-            </div>
           </div>
         `;
       }
@@ -28642,8 +28644,8 @@
                       смету ОДНОЙ открытой сделки, а не «всё» и не финансы. На
                       экране «Все поступления и расходы по всем проектам» она
                       обещала полную выгрузку и отдавала чужой файл. */""}
-                <button class="fin-quick-btn income" onclick="app.openFinanceModal('payment')">+ Поступление</button>
-                <button class="fin-quick-btn expense" onclick="app.openFinanceModal('expense')">− Расход</button>
+                <button class="fin-quick-btn income" onclick="app.openFinanceModal('payment')">${icon("plus", 14)} Поступление</button>
+                <button class="fin-quick-btn expense" onclick="app.openFinanceModal('expense')">${icon("minus", 14)} Расход</button>
               </div>
             </div>
 

@@ -6246,7 +6246,7 @@
        обычных действиях, а не на том, что требует внимания. */
     .fin-quick-btn {
       display: inline-flex; align-items: center; gap: 6px;
-      padding: 8px 16px; border-radius: var(--r-pill);
+      padding: 8px 14px; border-radius: var(--r-md); min-height: 36px;
       font-size: 13px; font-weight: 700; cursor: pointer;
       transition: background var(--dur-1), border-color var(--dur-1);
       white-space: nowrap; flex: 0 0 auto;
@@ -12764,11 +12764,10 @@ button.summary-adjust-row:hover { background: rgb(var(--primary-rgb) / .06); bor
 }
 .catalog-cat-item--group.active {
   background: color-mix(in srgb, var(--c) 13%, transparent); color: var(--text);
-  box-shadow: inset 3px 0 0 var(--c);
 }
 .catalog-cat-item--group.active .catalog-cat-count { background: color-mix(in srgb, var(--c) 24%, transparent); color: var(--text); opacity: 1; }
 .catalog-cat-item--group.is-here:not(.active) {
-  background: color-mix(in srgb, var(--c) 7%, transparent); box-shadow: inset 2px 0 0 var(--c);
+  background: color-mix(in srgb, var(--c) 7%, transparent);
 }
 @media (prefers-reduced-motion: reduce) { .catalog-cat-item--group:hover .catalog-cat-ico { transform: none; } }
 /* На телефоне разделы живут в шторке, и все 22 строки должны поместиться целиком
@@ -12939,3 +12938,56 @@ button.summary-adjust-row:hover { background: rgb(var(--primary-rgb) / .06); bor
 @media (hover: none) and (pointer: coarse) { .sect-color { width: 34px; height: 34px; } .sect-colors { gap: 9px; } }
 @media (prefers-reduced-motion: reduce) { .sect-ic.active, .sect-color:hover, .sect-color.active { transform: none; } }
 .sect-dlg .confirm-dialog-input { margin-bottom: 0; }
+
+/* ── Календарь сделки строками «Ближайших» (12.12) ── */
+.deal-cal-list { display: grid; gap: 16px; }
+.deal-cal-group { display: grid; gap: 6px; }
+.deal-cal-label { font-size: 11.5px; font-weight: 750; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); margin: 0 2px 2px; }
+.deal-cal-row { width: 100%; margin: 0; padding: 10px 12px; gap: 12px; text-align: left; font: inherit; color: inherit; background: var(--panel2); border-color: var(--line); }
+.deal-cal-row .cal-up-date { flex-basis: 44px; padding: 4px 0; }
+.deal-cal-row .cal-up-date b { font-size: 17px; }
+.deal-cal-row .cal-up-text b { font-size: 14px; }
+.deal-cal-row .cal-up-text small { font-size: 12px; }
+.deal-cal-row .cal-up-sum { font-size: 14px; }
+.deal-cal-row.is-past { opacity: .62; }
+.deal-cal-row.is-past:hover { opacity: 1; }
+div.deal-cal-row { cursor: default; }
+div.deal-cal-row:hover { background: var(--panel2); border-color: var(--line); }
+
+
+/* ── Строка раздела одним целым (12.12, Артём: «выглядит не пропорционально»):
+   подсветка была на кнопке раздела, а «+» стоял отдельной плиткой рядом —
+   выделение обрывалось перед плюсом. Теперь фон у всей строки (--c ставит
+   разметка на строку), «+» внутри неё в цвете раздела, полоса цвета —
+   отдельная линия со скруглёнными концами, вырастает при выборе (была тень
+   по скруглённому краю кнопки). У пакетов строки нет — полоса на кнопке. ── */
+.catalog-cat-item--group::before {
+  content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: var(--r-pill);
+  background: var(--c); transform: scaleY(0); opacity: 0;
+  transition: transform var(--dur-2) var(--ease-spring), opacity var(--dur-1);
+}
+.catalog-cat-item--group.active::before { transform: scaleY(1); opacity: 1; }
+.catalog-cat-item--group.is-here:not(.active)::before { transform: scaleY(1); opacity: 1; }
+/* Общее правило «вы здесь» рисует фиолетовую тень слева по скруглённому краю —
+   у разделов вместо неё своя полоса цвета раздела. */
+.catalog-cat-item--group.is-here:not(.active) { box-shadow: none; }
+.catalog-cat-row.is-grp:has(> .catalog-cat-item--group.is-here):hover { background: color-mix(in srgb, var(--c) 12%, transparent); }
+.catalog-cat-item--group .catalog-cat-count { min-width: 26px; text-align: center; font-variant-numeric: tabular-nums; }
+.catalog-cat-row.is-grp { position: relative; gap: 0; border-radius: var(--r-md); transition: background var(--dur-1); }
+.catalog-cat-row.is-grp > .catalog-cat-item--group,
+.catalog-cat-row.is-grp > .catalog-cat-item--group:hover,
+.catalog-cat-row.is-grp > .catalog-cat-item--group.active,
+.catalog-cat-row.is-grp > .catalog-cat-item--group.is-here { background: transparent; }
+.catalog-cat-row.is-grp:hover { background: var(--panel2); }
+.catalog-cat-row.is-grp:has(> .catalog-cat-item--group.is-here) { background: color-mix(in srgb, var(--c) 7%, transparent); }
+.catalog-cat-row.is-grp:has(> .catalog-cat-item--group.active) { background: color-mix(in srgb, var(--c) 13%, transparent); }
+.catalog-cat-row.is-grp > .catalog-row-add { width: 28px; height: 28px; margin-right: 8px; border-radius: var(--r-sm); }
+.catalog-cat-row.is-grp > .catalog-row-add:hover { background: color-mix(in srgb, var(--c) 24%, transparent); color: var(--text); }
+.catalog-cat-row.is-grp:has(> .catalog-cat-item--group.active) > .catalog-row-add { opacity: .75; }
+.catalog-cat-row.is-grp:has(> .catalog-cat-item--group.active) > .catalog-row-add:hover { opacity: 1; }
+@media (hover: none) and (pointer: coarse) {
+  .catalog-cat-row.is-grp > .catalog-row-add { width: 44px; height: 44px; margin-right: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .catalog-cat-item--group::before { transition: none; } }
+/* Календарь сделки: длинное название не выталкивает строку за край экрана. */
+.deal-cal-list, .deal-cal-group { grid-template-columns: minmax(0, 1fr); min-width: 0; }
