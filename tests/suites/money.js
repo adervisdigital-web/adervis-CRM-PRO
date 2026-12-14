@@ -2613,5 +2613,53 @@ module.exports = async function ({ browser, baseUrl, test }) {
     assertEqual(r.revenue30, 890, "«за 30 дней» считает возвраты или старые оплаты");
   });
 
+  await test("удалённое поступление: в «Недавно удалённых», в уведомлении и в «Истории действий», возвращается в сделку", async () => {
+    const ctx = await browser.newContext({ viewport: { width: 1100, height: 900 } });
+    const p = await ctx.newPage();
+    const ошибки = []; p.on("pageerror", e => ошибки.push(e.message));
+    await p.addInitScript(({ key }) => {
+      localStorage.setItem("adervis_local_mode", "1");
+      localStorage.setItem("adervis_tour_done", "1");
+      localStorage.setItem("adervis_onboarded", "1");
+      const pay = [{ id: "tr_pay", title: "Аванс Тестовый", amount: 45000, date: "2026-12-10", method: "СБП" }];
+      localStorage.setItem(key, JSON.stringify({
+        view: "deal", dealView: "finance", activeProjectId: "d_t",
+        payments: pay, expenses: [], project: { name: "Сделка Т", client: "К" },
+        savedProjects: [{ id: "d_t", name: "Сделка Т", client: "К", total: 90000, paid: 45000, crmStatus: "В работе",
+          updatedAt: new Date().toISOString(), snapshot: { project: { name: "Сделка Т", client: "К" }, payments: pay, expenses: [], tasks: [], selected: {} } }],
+      }));
+    }, { key: STORAGE_KEY });
+    await p.goto(baseUrl + "/index.html", { waitUntil: "load" });
+    await p.waitForFunction(() => { const el = document.getElementById("appContent"); return el && el.innerHTML.trim().length > 0; }, { timeout: 20000 });
+    await p.evaluate(() => { window.app.loadSavedProject("d_t"); window.app.setDealView("finance"); });
+    await p.waitForTimeout(250);
+    const естьСтрока = () => p.evaluate(() => [...document.querySelectorAll(".fin-table--deal input")].some(i => i.value === "Аванс Тестовый"));
+    assert(await естьСтрока(), "в фикстуре нет поступления в таблице сделки");
+
+    await p.evaluate(() => { window.app.deletePayment("tr_pay"); window.app.dismissUndo(); });      // «Отменить» не нажали — тост ушёл
+    await p.waitForTimeout(250);
+    assert(!(await естьСтрока()), "поступление не удалилось");
+    const ссылка = await p.evaluate(() => { const b = [...document.querySelectorAll("button")].find(x => /Недавно удалённые/.test(x.textContent)); return b ? b.textContent.replace(/\s+/g, " ").trim() : ""; });
+    assert(/Недавно удалённые · 1/.test(ссылка), "в «Финансах» сделки нет «Недавно удалённые · 1»: " + ссылка);
+
+    // уведомление ведёт в «Историю действий»
+    const notif = await p.evaluate(() => { window.app.toggleNotifPopup(); const it = document.querySelector(".notif-item"); return it ? it.textContent.replace(/\s+/g, " ") : ""; });
+    assert(/Удалено поступление/.test(notif), "нет уведомления об удалении: " + notif);
+    await p.evaluate(() => document.querySelector(".notif-item").click());
+    await p.waitForTimeout(300);
+    const история = await p.evaluate(() => document.getElementById("appContent").textContent.replace(/\s+/g, " "));
+    assert(/История действий/.test(история) && /Удалено поступление/.test(история), "уведомление не открыло «Историю действий» с записью");
+
+    await p.evaluate(() => { const b = [...document.querySelectorAll(".act-row .btn")].find(x => /Вернуть/.test(x.textContent)); b.click(); });
+    await p.waitForTimeout(300);
+    const послеВозврата = await p.evaluate(() => document.getElementById("appContent").textContent.replace(/\s+/g, " "));
+    assert(/возвращено/.test(послеВозврата), "в истории нет отметки «возвращено»");
+    await p.evaluate(() => { window.app.loadSavedProject("d_t"); window.app.setDealView("finance"); });
+    await p.waitForTimeout(250);
+    assert(await естьСтрока(), "поступление не вернулось в сделку");
+    assertEqual(ошибки.length, 0, "исключения на странице: " + ошибки.join(" | "));
+    await ctx.close();
+  });
+
   await context.close();
 };

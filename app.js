@@ -9,7 +9,7 @@
          номер сборки уже есть, уже поднимается на каждый выпуск и уже проверяется
          CI (без нового CACHE_NAME правка не доедет до людей, см. .github/workflows).
          Сторож в tests/suites/assets.js держит эти два числа в согласии. */
-      const APP_BUILD = 498;
+      const APP_BUILD = 499;
       const APP_VERSION = "4." + APP_BUILD;
       /* Загрузочный экран (#boot в index.html) уходит по знаку отсюда: «сессия есть, данные
          грузятся» (не держим дольше 1,6 с, дальше свой скелетон) и «готово». Без знака он
@@ -2534,7 +2534,7 @@
         return (state.company && state.company.currency) || "₽";
       }
 
-      const SYNC_SKIP_KEYS = new Set(["view","adminModal","clientModal","taskModal","taskModalSource","financeModal","editTransactionModal","wizard","wizardModal","dealModal","dealSwitcherOpen","packageEditModal","crmSelectMode","gFinSelectMode","gFinSelected","gFinNoMethodOnly","catalogCostPanelOpen","taskDetailsOpen","lineCommentsOpen","catalogEditId","helpModal","howtoVideo","docsModal","docsTab","catalogGroupsConfigOpen","pkgCatsConfigOpen","catalogNavOpen","notifPopupOpen","summaryOpen","briefEditorType","proposalModal","kbCatsModal"]);
+      const SYNC_SKIP_KEYS = new Set(["view","adminModal","clientModal","taskModal","taskModalSource","financeModal","editTransactionModal","wizard","wizardModal","dealModal","dealSwitcherOpen","packageEditModal","crmSelectMode","gFinSelectMode","gFinSelected","gFinNoMethodOnly","catalogCostPanelOpen","taskDetailsOpen","lineCommentsOpen","catalogEditId","helpModal","howtoVideo","docsModal","docsTab","catalogGroupsConfigOpen","pkgCatsConfigOpen","catalogNavOpen","notifPopupOpen","summaryOpen","briefEditorType","proposalModal","kbCatsModal","finTrashModal"]);
 
       // Кладёт облачное состояние в state. Отдельно от _loadCloudState, потому что
       // вызывается ещё и из разрешения конфликта.
@@ -5188,6 +5188,7 @@
 
       function notifClick(id) {
         const n = (state.notifications || []).find(x => x.id === id);
+        if (n && n.trashId) { toggleNotifPopup(); _settingsTab = "history"; go("settings"); return; }
         if (n && n.projectId) { app.loadSavedProject(n.projectId); }
         toggleNotifPopup();
       }
@@ -9601,6 +9602,10 @@
         pkgCatsHidden: {},
         // Свои разделы пакетов [{ id: "pc:…", label }] — с 12.12.2026 (просьба владельца).
         customPkgCats: [],
+        // Недавно удалённые поступления и расходы, 30 дней (14.12.2026): [{ id, type, projectId, projectName, tx, deletedAt }]
+        finTrash: [],
+        // Общая история действий (14.12.2026): [{ id, at, text, projectId, projectName, trashId }], 90 дней
+        actionLog: [],
         customBriefTypes: [],
         customKbCats: [],
         kbCatNames: {},
@@ -9614,6 +9619,7 @@
           planPeriod: 1,
           dealSwitcherOpen: false,
           editTransactionModal: null,
+          finTrashModal: false,
           proposalModal: null,
           contracts: [],
           contractEditId: "",
@@ -10068,6 +10074,7 @@
           planPeriod: 1,
           dealSwitcherOpen: false,
           editTransactionModal: null,
+          finTrashModal: false,
           proposalModal: null,
           contractEditId: old.contractEditId || "",
           calendarMonth: old.calendarMonth || "",
@@ -12199,6 +12206,7 @@
         // хотя в списке слева её уже не было. Отмена возвращает и сделку, и экран.
         const wasOnDealView = wasActive && state.view === "deal";
         state.savedProjects.splice(idx, 1);
+        const trashId = _trashDeal(removed, idx);
         if (wasActive) state.activeProjectId = "";
         if (wasOnDealView) state.view = "home";
         save();
@@ -12211,6 +12219,7 @@
         }
         toastUndo("Проект удалён", () => {
           if (googleDeleteTimer) clearTimeout(googleDeleteTimer);
+          _dropFinTrash(trashId);
           state.savedProjects.splice(idx, 0, removed);
           if (wasActive) state.activeProjectId = id;
           if (wasOnDealView) state.view = "deal";
@@ -12232,6 +12241,7 @@
         // экране целиком, потому что рабочая копия в state.project переживает удаление.
         const wasOnDealView = wasActive && state.view === "deal";
         state.savedProjects.splice(idx, 1);
+        const trashId = _trashDeal(removed, idx);
         if (wasActive) state.activeProjectId = "";
         if (wasOnDealView) state.view = "home";
         save();
@@ -12246,6 +12256,7 @@
         }
         toastUndo(`Сделка «${name}» удалена`, () => {
           if (googleDeleteTimer) clearTimeout(googleDeleteTimer);
+          _dropFinTrash(trashId);
           state.savedProjects.splice(idx, 0, removed);
           if (wasActive) state.activeProjectId = id;
           if (wasOnDealView) state.view = "deal";
@@ -12278,6 +12289,8 @@
           companyTeam: deepClone(state.companyTeam || []),
           contracts: deepClone(state.contracts || []),
           notifications: deepClone(state.notifications || []),
+          finTrash: deepClone(state.finTrash || []),
+          actionLog: deepClone(state.actionLog || []),
           knowledgeDocs: deepClone(state.knowledgeDocs || []),
           telegramChatIds: deepClone(state.telegramChatIds || []),
           proposalTemplates: deepClone(state.proposalTemplates)
@@ -13938,10 +13951,12 @@
           if (p.clientId === id) p.clientId = "";
           if (p.snapshot?.project?.clientId === id) p.snapshot.project.clientId = "";
         });
+        const trashId = _trashClient(removed, affected);
 
         save();
         render();
         toastUndo("Клиент удалён", () => {
+          _dropFinTrash(trashId);
           state.clients.splice(idx, 0, removed);
           if (wasActive) { state.project.clientId = id; state.activeClientId = id; }
           affected.forEach(a => {
@@ -14076,16 +14091,206 @@
         if (idx === -1) return;
         const removed = state.payments[idx];
         state.payments.splice(idx, 1);
+        const trashId = _toFinTrash("income", state.activeProjectId, removed);
         _syncFinancesToSaved();
         save();
         render();
         toastUndo("Платёж удалён", () => {
+          _dropFinTrash(trashId);
           state.payments.splice(idx, 0, removed);
           _syncFinancesToSaved();
           save();
           render();
           toast("Удаление отменено");
         });
+      }
+
+      /* Недавно удалённые транзакции (14.12.2026). Владелец удалил поступление
+         на телефоне и не успел нажать «Отменить»: тост живёт 5 секунд, а
+         истории версий у состояния нет, так что деньги пропали из отчётов
+         насовсем. Теперь удалённые поступления и расходы лежат 30 дней в
+         state.finTrash и возвращаются в свою сделку кнопкой «Вернуть»
+         (вкладка «Финансы» сделки и общий раздел «Финансы»). */
+      const FIN_TRASH_DAYS = 30, JOURNAL_DAYS = 90;
+      function _finTrashPrune() {
+        const lim = Date.now() - FIN_TRASH_DAYS * 864e5;
+        state.finTrash = (state.finTrash || []).filter(x => x && (x.tx || x.project || x.client) && Date.parse(x.deletedAt) > lim).slice(0, 200);
+      }
+      // kind: income | expense | deal | client; payload: { tx } | { project, wasIdx } | { client, affected }
+      function _toTrash(kind, projectId, payload) {
+        _finTrashPrune();
+        const proj = (state.savedProjects || []).find(p => p.id === projectId) || (payload && payload.project);
+        const rec = { id: uid("trash"), kind, type: kind, projectId: projectId || "", projectName: (proj && proj.name) || "", deletedAt: new Date().toISOString(), ...JSON.parse(JSON.stringify(payload || {})) };
+        state.finTrash.unshift(rec);
+        return rec;
+      }
+      function _toFinTrash(type, projectId, tx) {
+        if (!tx) return "";
+        const rec = _toTrash(type, projectId, { tx });
+        const what = (type === "income" ? "поступление " : "расход ") + money(tx.amount) + (tx.title ? " · " + tx.title : "");
+        _journal("Удалено " + what, projectId, rec.id);
+        _notifyDeleted("Удалено " + what, rec);
+        return rec.id;
+      }
+      function _dropFinTrash(id) {
+        if (!id) return;
+        state.finTrash = (state.finTrash || []).filter(x => x.id !== id);
+        state.actionLog = (state.actionLog || []).filter(x => x.trashId !== id);
+        state.notifications = (state.notifications || []).filter(n => n.trashId !== id);
+        renderNotifBadge();
+      }
+      function finTrashItems(projectId) {
+        _finTrashPrune();
+        return (state.finTrash || []).filter(x => (x.kind === "income" || x.kind === "expense" || (!x.kind && x.tx)) && (!projectId || x.projectId === projectId));
+      }
+      /* Журнал: всё, что пишется в историю сделок, плюс удаления. Владелец
+         просил (14.12.2026): действие видно в уведомлении, история в настройках,
+         и из уведомления можно перейти и отменить. */
+      function _journal(text, projectId, trashId) {
+        const proj = (state.savedProjects || []).find(p => p.id === projectId);
+        const lim = Date.now() - JOURNAL_DAYS * 864e5;
+        state.actionLog = [{ id: uid("act"), at: new Date().toISOString(), text: String(text || ""), projectId: projectId || "", projectName: (proj && proj.name) || "", trashId: trashId || "" },
+          ...(state.actionLog || []).filter(x => Date.parse(x.at) > lim)].slice(0, 400);
+      }
+      function _notifyDeleted(title, rec) {
+        pushNotification("deleted", title, `Вернуть можно ${FIN_TRASH_DAYS} дней: нажмите, откроется история действий`, rec.projectId);
+        if (state.notifications && state.notifications[0]) state.notifications[0].trashId = rec.id;
+      }
+      function _trashDeal(project, wasIdx) {
+        if (!project) return "";
+        const rec = _toTrash("deal", project.id, { project, wasIdx });
+        _journal(`Удалена сделка «${project.name || "Сделка"}»`, "", rec.id);
+        state.actionLog[0].projectName = project.name || "";
+        _notifyDeleted(`Удалена сделка «${project.name || "Сделка"}»`, rec);
+        return rec.id;
+      }
+      function _trashClient(client, affected) {
+        if (!client) return "";
+        const rec = _toTrash("client", "", { client, affected });
+        _journal(`Удалён клиент «${client.name || client.company || "Клиент"}»`, "", rec.id);
+        _notifyDeleted(`Удалён клиент «${client.name || client.company || "Клиент"}»`, rec);
+        return rec.id;
+      }
+      function openFinTrash(projectId) {
+        state.finTrashModal = { projectId: projectId || "" };
+        renderModal();
+      }
+      function closeFinTrash() {
+        state.finTrashModal = false;
+        renderModal();
+      }
+      function restoreTrash(id) {
+        const rec = (state.finTrash || []).find(x => x.id === id);
+        if (!rec) { toast("Уже возвращено или срок хранения прошёл"); return; }
+        const kind = rec.kind || rec.type;
+        let msg = "";
+        if (kind === "deal") {
+          if ((state.savedProjects || []).some(p => p.id === rec.project.id)) { toast("Сделка уже на месте"); }
+          else state.savedProjects.splice(Math.min(rec.wasIdx || 0, state.savedProjects.length), 0, rec.project);
+          msg = `Сделка «${rec.project.name || "Сделка"}» возвращена`;
+        } else if (kind === "client") {
+          const c = rec.client;
+          if (!(state.clients || []).some(x => x.id === c.id)) (state.clients || (state.clients = [])).unshift(c);
+          (rec.affected || []).forEach(a => {
+            const p = (state.savedProjects || []).find(x => x.id === a.id);
+            if (!p) return;
+            if (a.clientId && !p.clientId) p.clientId = c.id;
+            if (a.snapshotClientId && p.snapshot?.project && !p.snapshot.project.clientId) p.snapshot.project.clientId = c.id;
+          });
+          msg = `Клиент «${c.name || c.company || "Клиент"}» возвращён`;
+        } else {
+          const key = kind === "income" ? "payments" : "expenses";
+          const tx = rec.tx;
+          if (rec.projectId && rec.projectId === state.activeProjectId) {
+            const arr = state[key] || (state[key] = []);
+            if (!arr.some(t => t.id === tx.id)) arr.unshift(tx);
+            _syncFinancesToSaved();
+          } else {
+            const proj = (state.savedProjects || []).find(p => p.id === rec.projectId);
+            if (!proj || !proj.snapshot) { toast("Сделки уже нет: сначала верните её в «Истории действий»"); return; }
+            const arr = proj.snapshot[key] || (proj.snapshot[key] = []);
+            if (!arr.some(t => t.id === tx.id)) arr.unshift(tx);
+            if (key === "payments") proj.paid = arr.reduce((s, p) => s + numberValue(p.amount, 0), 0);
+            else proj.expensesTotal = arr.reduce((s, e) => s + numberValue(e.amount, 0), 0);
+          }
+          msg = `${kind === "income" ? "Поступление" : "Расход"} ${money(tx.amount)} снова в сделке`;
+        }
+        state.finTrash = state.finTrash.filter(x => x.id !== id);
+        (state.actionLog || []).forEach(x => { if (x.trashId === id) x.restoredAt = new Date().toISOString(); });
+        state.notifications = (state.notifications || []).filter(n => n.trashId !== id);
+        renderNotifBadge();
+        _journal(msg, kind === "deal" ? rec.project.id : rec.projectId);
+        if (state.finTrashModal && !finTrashItems(state.finTrashModal.projectId).length) state.finTrashModal = false;
+        save();
+        render();
+        toast(msg);
+      }
+      function restoreFinTrash(id) { restoreTrash(id); }
+      function renderSettingsHistory() {
+        _finTrashPrune();
+        const log = state.actionLog || [];
+        const alive = new Set((state.finTrash || []).map(x => x.id));
+        const byDay = {};
+        log.forEach(e => { const d = localIso(new Date(e.at)); (byDay[d] = byDay[d] || []).push(e); });
+        const days = Object.keys(byDay).sort().reverse();
+        const dayLabel = d => { const t = todayIso(); if (d === t) return "Сегодня"; const y = localIso(new Date(Date.now() - 864e5)); if (d === y) return "Вчера"; return formatDate(d); };
+        return `
+          <div class="panel" style="box-shadow:none">
+            <h2 style="display:flex;align-items:center;gap:9px">${iconBadge("list", "var(--primary)")} История действий</h2>
+            <p class="u-meta-13" style="margin:0 0 14px">Что происходило в CRM за ${JOURNAL_DAYS} дней: статусы, оплаты, удаления. Удалённое можно вернуть ${FIN_TRASH_DAYS} дней кнопкой «Вернуть».</p>
+            ${log.length ? days.map(d => `
+              <div class="act-day">${escapeHtml(dayLabel(d))}</div>
+              ${byDay[d].map(e => {
+                const t = new Date(e.at).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
+                const canUndo = e.trashId && alive.has(e.trashId);
+                const deal = e.projectId && (state.savedProjects || []).some(p => p.id === e.projectId);
+                return `<div class="act-row${e.trashId ? " is-del" : ""}">
+                  <span class="act-time">${escapeHtml(t)}</span>
+                  <div class="act-main">
+                    <div class="act-text">${escapeHtml(e.text)}</div>
+                    ${e.projectName ? `<div class="act-deal">${deal ? `<a href="#" onclick="event.preventDefault();app.loadSavedProject('${escapeHtml(e.projectId)}')">${escapeHtml(e.projectName)}</a>` : escapeHtml(e.projectName)}</div>` : ""}
+                  </div>
+                  ${canUndo ? `<button class="btn small primary" onclick="app.restoreTrash('${escapeHtml(e.trashId)}')">Вернуть</button>`
+                    : e.restoredAt ? `<span class="act-done">возвращено</span>` : ""}
+                </div>`;
+              }).join("")}
+            `).join("") : emptyState({ icon: "list", size: "sm", title: "Пока пусто", text: "Действия начнут записываться с этого момента." })}
+          </div>`;
+      }
+      function finTrashLinkHtml(projectId) {
+        const n = finTrashItems(projectId).length;
+        if (!n) return "";
+        return `<div class="fin-trash-bar no-print"><button class="btn small" data-pid="${escapeHtml(projectId || "")}" onclick="app.openFinTrash(this.dataset.pid)">${icon("refresh", 13)} Недавно удалённые · ${n}</button></div>`;
+      }
+      function renderFinTrashModal() {
+        const pid = state.finTrashModal && state.finTrashModal.projectId;
+        const items = finTrashItems(pid);
+        const row = r => {
+          const inc = r.type === "income";
+          const d = new Date(r.deletedAt);
+          const when = d.toLocaleDateString("ru-RU", { day: "numeric", month: "short" }) + " " + d.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
+          return `
+            <div class="fin-trash-row">
+              <div class="fin-trash-main">
+                <div class="fin-trash-title">${escapeHtml(r.tx.title || (inc ? "Поступление" : "Расход"))}</div>
+                <div class="fin-trash-meta">${inc ? "Поступление" : "Расход"} от ${escapeHtml(formatDate(r.tx.date))}${!pid && r.projectName ? " · " + escapeHtml(r.projectName) : ""} · удалено ${escapeHtml(when)}</div>
+              </div>
+              <div class="amount-cell ${inc ? "income" : "expense"} fin-trash-sum">${inc ? "+" : "−"}${money(r.tx.amount)}</div>
+              <button class="btn small primary" onclick="app.restoreFinTrash('${escapeHtml(r.id)}')">Вернуть</button>
+            </div>`;
+        };
+        return `
+          <div class="modal-overlay" onclick="event.target===this&&app.closeFinTrash()">
+            <div class="modal-box">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+                <h2 class="u-title-20">Недавно удалённые</h2>
+                <button onclick="app.closeFinTrash()" class="u-modal-close" aria-label="Закрыть">${icon("close", 15)}</button>
+              </div>
+              <p class="u-meta-13" style="margin:0 0 14px">Удалённые поступления и расходы хранятся ${FIN_TRASH_DAYS} дней. «Вернуть» кладёт операцию обратно в её сделку.</p>
+              ${items.length ? `<div class="fin-trash-list">${items.map(row).join("")}</div>`
+                : emptyState({ icon: "check", size: "sm", title: "Удалённых операций нет" })}
+            </div>
+          </div>`;
       }
 
       function createExpense() {
@@ -14110,10 +14315,12 @@
         if (idx < 0) return;
         const removed = state.expenses[idx];
         state.expenses = state.expenses.filter(x => x.id !== id);
+        const trashId = _toFinTrash("expense", state.activeProjectId, removed);
         _syncFinancesToSaved();
         save();
         render();
         toastUndo("Расход удалён", () => {
+          _dropFinTrash(trashId);
           state.expenses.splice(idx, 0, removed);
           _syncFinancesToSaved();
           save(); render();
@@ -14324,6 +14531,7 @@
         if (state.clientModal) { closeClientModal(); return true; }
         if (state.dealModal) { closeDealModal(); return true; }
         if (state.editTransactionModal) { closeEditTransactionModal(); return true; }
+        if (state.finTrashModal) { closeFinTrash(); return true; }
         if (state.packageEditModal) { closePackageEditModal(); return true; }
         if (state.helpModal) { closeHelpModal(); return true; }
         if (state.docsModal) { closeDocsModal(); return true; }
@@ -14938,6 +15146,7 @@
         const prevActiveId = state.activeProjectId;
         const wasActiveDeleted = !!state.crmSelected[state.activeProjectId];
         state.savedProjects = state.savedProjects.filter(p => !state.crmSelected[p.id]);
+        const trashIds = removedDeals.map(p => _trashDeal(p, prev.indexOf(p)));
         state.crmSelected = {};
         if (wasActiveDeleted) state.activeProjectId = "";
         save();
@@ -14952,6 +15161,7 @@
         }
         toastUndo(`Удалено сделок: ${ids.length}`, () => {
           if (googleDeleteTimer) clearTimeout(googleDeleteTimer);
+          trashIds.forEach(_dropFinTrash);
           state.savedProjects = prev;
           if (wasActiveDeleted) state.activeProjectId = prevActiveId;
           save(); render();
@@ -15576,7 +15786,7 @@
           state.pkgCatsConfigOpen ? "pkgCats" :
           state.adminModal ? "admin" : state.clientModal ? "client" :
           state.dealModal ? "deal" : state.taskModal ? "task" :
-          state.editTransactionModal ? "editTx" : state.financeModal ? "finance" :
+          state.editTransactionModal ? "editTx" : state.finTrashModal ? "finTrash" : state.financeModal ? "finance" :
           state.packageEditModal ? "package" : state.catalogEditId ? "catalog" :
           state.briefEditorType ? "briefEditor" : state.proposalModal ? "proposal" :
           state.kbCatsModal ? "kbCats" : state.upsell ? "upsell" :
@@ -15605,6 +15815,7 @@
         else if (state.dealModal) { el.innerHTML = renderDealModalHtml(); }
         else if (state.taskModal) { el.innerHTML = renderTaskModalHtml(); }
         else if (state.editTransactionModal) { el.innerHTML = renderEditTransactionModal(); }
+        else if (state.finTrashModal) { el.innerHTML = renderFinTrashModal(); }
         else if (state.financeModal) { el.innerHTML = renderFinanceModal(); }
         /* packageEditModal сюда НЕ попадает: редактор пакета живёт колонкой в
            самом разделе (renderPackages), а не наложением. Если вернуть его сюда,
@@ -16626,6 +16837,7 @@
         if (!project.activity) project.activity = [];
         project.activity.unshift({ text, date: new Date().toISOString() });
         if (project.activity.length > 100) project.activity.length = 100;
+        _journal(text, projectId);
       }
 
       function renderActivityLog() {
@@ -27394,6 +27606,7 @@
                 `;
               })()}
 
+              ${finTrashLinkHtml(state.activeProjectId)}
               <div class="fin-table-wrap">
                 <table class="fin-table fin-table--deal">
                   <thead>
@@ -28997,6 +29210,7 @@
                 <button class="btn small ${state.gFinSelectMode ? "primary" : ""}" onclick="app.toggleGFinSelectMode()"
                   title="Отметить несколько операций и проставить способ разом">Выбрать</button>
               ` : ""}
+              ${finTrashItems("").length ? `<button class="btn small" onclick="app.openFinTrash('')" title="Удалённые поступления и расходы за ${FIN_TRASH_DAYS} дней">${icon("refresh", 13)} Удалённые · ${finTrashItems("").length}</button>` : ""}
             </div>
             <div class="analytics-date-bar no-print" style="margin-bottom:12px">
               <span style="font-size:12px;color:var(--muted);font-weight:750;margin-right:4px">Период:</span>
@@ -30729,7 +30943,8 @@
           ["notify", icon("bell"), "Уведомления"],
           ["finance", icon("wallet"), "Финансы"],
           ["integrations", icon("calendar"), "Интеграции"],
-          ["data", icon("download"), "Данные"]
+          ["data", icon("download"), "Данные"],
+          ["history", icon("list"), "История"]
         ];
         if (_isSuperAdmin()) tabs.push(["dev", icon("robot"), "Разработка"]);
         // Не настоящая вкладка контента — переход на отдельную страницу Admin Panel
@@ -31384,6 +31599,7 @@ grant execute on function update_telegram_recipients(uuid, jsonb) to authenticat
             ${tab === "finance" ? financeTab : ""}
             ${tab === "integrations" ? pwaCard + integrationsTab : ""}
             ${tab === "data" ? dataTab : ""}
+            ${tab === "history" ? renderSettingsHistory() : ""}
             ${tab === "dev" ? devTab : ""}
 
             <div style="margin-top:22px;padding-top:16px;border-top:1px solid var(--line);text-align:center;font-size:12px;color:var(--muted);line-height:1.8">
@@ -33584,7 +33800,9 @@ grant execute on function update_telegram_recipients(uuid, jsonb) to authenticat
             const removed = arr[idx];
             if (m._type === "income") state.payments = state.payments.filter(t => t.id !== m.editId);
             else state.expenses = state.expenses.filter(t => t.id !== m.editId);
+            const trashId = _toFinTrash(m._type === "income" ? "income" : "expense", m.projectId, removed);
             restore = () => {
+              _dropFinTrash(trashId);
               (m._type === "income" ? state.payments : state.expenses).splice(idx, 0, removed);
             };
           }
@@ -33601,7 +33819,9 @@ grant execute on function update_telegram_recipients(uuid, jsonb) to authenticat
               const removed = proj.snapshot[key][idx];
               proj.snapshot[key] = proj.snapshot[key].filter(t => t.id !== m.editId);
               recalc();
+              const trashId = _toFinTrash(m._type === "income" ? "income" : "expense", m.projectId, removed);
               restore = () => {
+                _dropFinTrash(trashId);
                 proj.snapshot[key].splice(idx, 0, removed);
                 recalc();
               };
@@ -36836,6 +37056,7 @@ Email: _____________________              Email: _____________________
             else if (state.clientModal) closeClientModal();
             else if (state.dealModal) closeDealModal();
             else if (state.editTransactionModal) closeEditTransactionModal();
+            else if (state.finTrashModal) closeFinTrash();
             else if (state.packageEditModal) closePackageEditModal();
             else if (state.helpModal) closeHelpModal();
             else if (state.docsModal) closeDocsModal();
@@ -37297,6 +37518,10 @@ Email: _____________________              Email: _____________________
         closeEditTransactionModal,
         saveEditTransaction,
         deleteEditTransaction,
+        openFinTrash,
+        restoreTrash,
+        closeFinTrash,
+        restoreFinTrash,
         setEditTransactionField,
         formatAmountField,
 
