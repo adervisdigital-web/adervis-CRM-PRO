@@ -9,7 +9,7 @@
          номер сборки уже есть, уже поднимается на каждый выпуск и уже проверяется
          CI (без нового CACHE_NAME правка не доедет до людей, см. .github/workflows).
          Сторож в tests/suites/assets.js держит эти два числа в согласии. */
-      const APP_BUILD = 500;
+      const APP_BUILD = 501;
       const APP_VERSION = "4." + APP_BUILD;
       /* Загрузочный экран (#boot в index.html) уходит по знаку отсюда: «сессия есть, данные
          грузятся» (не держим дольше 1,6 с, дальше свой скелетон) и «готово». Без знака он
@@ -17395,6 +17395,70 @@
         };
       }
 
+      /* Копии по дням (14.12.2026): база сама кладёт состояние аккаунта «на начало
+         дня» в agency_state_snapshots (миграция 20261214000001), 30 дней. Здесь —
+         список и возврат. Перед возвратом текущие данные скачиваются файлом, а
+         сам возврат отменяется тостом, как импорт. */
+      let _snapList = null, _snapLoading = false, _snapError = "";
+      async function _loadDailySnapshots(force) {
+        if (!_supabase || !_adminSession || _snapLoading) return;
+        if (_snapList && !force) return;
+        _snapLoading = true; _snapError = "";
+        try {
+          const { data, error } = await _supabase.from("agency_state_snapshots").select("day,taken_at").eq("agency_id", getAgencyId()).order("day", { ascending: false });
+          if (error) throw error;
+          _snapList = data || [];
+        } catch (e) { _snapError = (e && e.message) || "ошибка"; _snapList = []; }
+        _snapLoading = false;
+        if (state.view === "settings") render();
+      }
+      function dailySnapshotsHtml() {
+        if (!_adminSession) return `<p class="mini-note" style="margin:0">Копии хранятся в облаке и появятся после входа в аккаунт.</p>`;
+        if (_snapList === null) { _loadDailySnapshots(); return `<p class="mini-note" style="margin:0">Загружаю список копий…</p>`; }
+        if (_snapError) return `<p class="mini-note" style="margin:0">Список копий сейчас недоступен (${escapeHtml(_snapError)}). Данные при этом в порядке.</p>`;
+        if (!_snapList.length) return `<p class="mini-note" style="margin:0">Первая копия появится сегодня, при следующем сохранении.</p>`;
+        return `<div class="snap-list">${_snapList.map(x => `
+          <div class="snap-row">
+            <span class="snap-day">${icon("calendar", 13)} на начало ${escapeHtml(formatDate(x.day))}</span>
+            <button class="btn small" data-day="${escapeHtml(x.day)}" onclick="app.restoreDailySnapshot(this.dataset.day)">Вернуть этот день</button>
+          </div>`).join("")}</div>`;
+      }
+      async function restoreDailySnapshot(day) {
+        if (!_supabase || !_adminSession || !day) return;
+        let snap;
+        try {
+          const { data, error } = await _supabase.from("agency_state_snapshots").select("state_json").eq("agency_id", getAgencyId()).eq("day", day).maybeSingle();
+          if (error) throw error;
+          snap = data && data.state_json;
+        } catch (e) { snap = null; }
+        if (!snap || typeof snap !== "object") { toast("Не удалось загрузить копию, попробуйте ещё раз"); return; }
+        const info = _importSummary(snap), now = _importSummary(state);
+        const ok = await confirmDialog({
+          title: `Вернуть данные на начало ${formatDate(day)}?`,
+          message: [
+            `В копии: сделок ${info.deals}, клиентов ${info.clients}, задач ${info.tasks}.`,
+            `Сейчас: сделок ${now.deals}, клиентов ${now.clients}.`,
+            "Всё, что сделано после этого момента, заменится копией. Текущие данные сначала скачаются файлом, чтобы их можно было вернуть."
+          ].join("\n"),
+          okText: "Вернуть", cancelText: "Отмена", danger: true
+        });
+        if (!ok) return;
+        downloadJson(`adervis-crm-до-возврата-${todayIso()}.json`, state);
+        const before = JSON.parse(JSON.stringify(state));
+        const merged = Object.assign({}, snap);
+        IMPORT_KEEP_IF_ABSENT.forEach(key => { if (merged[key] === undefined && state[key] !== undefined) merged[key] = state[key]; });
+        state = migrateState(merged);
+        _journal(`Данные возвращены на начало ${formatDate(day)}`, "");
+        save();
+        render();
+        toastUndo(`Данные на начало ${formatDate(day)} возвращены`, () => {
+          state = migrateState(before);
+          save();
+          render();
+          toast("Возврат отменён");
+        });
+      }
+
       function importDataFromFile(file) {
         if (!file) return;
 
@@ -31368,6 +31432,12 @@
             </div>
 
             <div class="panel" style="margin-top:16px;box-shadow:none;background:var(--panel2)">
+              <h2 style="margin-top:0;display:flex;align-items:center;gap:9px">${iconBadge("archive", "var(--primary)")} Копии по дням</h2>
+              <p class="mini-note" style="margin-top:0">Каждый день облако само сохраняет все данные аккаунта на начало дня и держит копии 30 дней. Если что-то пропало или сломалось, верните нужный день.</p>
+              ${dailySnapshotsHtml()}
+            </div>
+
+            <div class="panel" style="margin-top:16px;box-shadow:none;background:var(--panel2)">
               <h2 style="margin-top:0;display:flex;align-items:center;gap:9px">${iconBadge("download", "var(--green)")} Выгрузить</h2>
 
               ${/* Две колонки, а не три: выгрузок четыре, и при трёх в ряд четвёртая
@@ -37530,6 +37600,7 @@ Email: _____________________              Email: _____________________
         deleteEditTransaction,
         openFinTrash,
         restoreTrash,
+        restoreDailySnapshot,
         closeFinTrash,
         restoreFinTrash,
         setEditTransactionField,
