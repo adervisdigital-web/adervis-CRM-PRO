@@ -9,7 +9,7 @@
          номер сборки уже есть, уже поднимается на каждый выпуск и уже проверяется
          CI (без нового CACHE_NAME правка не доедет до людей, см. .github/workflows).
          Сторож в tests/suites/assets.js держит эти два числа в согласии. */
-      const APP_BUILD = 501;
+      const APP_BUILD = 503;
       const APP_VERSION = "4." + APP_BUILD;
       /* Загрузочный экран (#boot в index.html) уходит по знаку отсюда: «сессия есть, данные
          грузятся» (не держим дольше 1,6 с, дальше свой скелетон) и «готово». Без знака он
@@ -14236,35 +14236,86 @@
         toast(msg);
       }
       function restoreFinTrash(id) { restoreTrash(id); }
-      function renderSettingsHistory() {
-        _finTrashPrune();
-        const log = state.actionLog || [];
+      /* «История действий» (дизайн 14.12.2026, владелец: «улучшить дизайн»): тип
+         события по значку в плашке, сумма справа столбцом, день — заголовок со
+         сводкой, удаления на мягкой подложке со спокойной «Вернуть», фильтр сверху. */
+      let _histFilter = "all";
+      function setHistFilter(f) { _histFilter = f; render(); }
+      function _histParse(e) {
+        const t = String(e.text || "");
+        const amtOf = str => { const m = str.match(/([\d\s\u00a0\u202f]+)\s*₽/); return m ? numberValue(m[1].replace(/[\s\u00a0\u202f]/g, ""), 0) : 0; };
+        const after = str => { const i = str.indexOf(" · "); return i >= 0 ? str.slice(i + 3) : ""; };
+        if (e.trashId || /^Удален/.test(t)) {
+          const isMoney = /поступление|расход/i.test(t);
+          const m = t.match(/«(.+)»/);
+          return { kind: "del", ic: "trash", tone: "var(--text-danger)", title: t.replace(/\s*·.*$/, "").replace(/\s*[\d\s\u00a0\u202f]+\s*₽.*$/, "").replace(/\s*«.+»$/, ""),
+            sub: m ? m[1] : after(t), amt: isMoney ? amtOf(t) : 0, sign: /поступление/i.test(t) ? "+" : "−" };
+        }
+        if (/^Поступление/.test(t)) return { kind: "money", ic: "coins", tone: "var(--text-success)", title: "Поступление", sub: after(t), amt: amtOf(t), sign: "+" };
+        if (/^Расход/.test(t)) return { kind: "money", ic: "wallet", tone: "var(--text-danger)", title: "Расход", sub: after(t), amt: amtOf(t), sign: "−" };
+        if (/^Статус/.test(t)) {
+          const m = t.match(/с «(.+?)» на «(.+?)»/);
+          return { kind: "status", ic: "target", tone: "var(--primary)", title: m ? `Этап «${m[2]}»` : t, sub: m ? `было «${m[1]}»` : "" };
+        }
+        if (/возвращен/.test(t)) return { kind: "restore", ic: "refresh", tone: "var(--text-success)", title: t.replace(/\s*[\d\s\u00a0\u202f]+\s*₽.*$/, ""), sub: "", amt: amtOf(t), sign: /Поступление/.test(t) ? "+" : "−" };
+        if (/создана/i.test(t)) return { kind: "status", ic: "plus", tone: "var(--primary)", title: t, sub: "" };
+        if (/КП|согласовал/i.test(t)) return { kind: "status", ic: "contract", tone: "var(--primary)", title: t, sub: "" };
+        return { kind: "other", ic: "list", tone: "var(--muted)", title: t, sub: "" };
+      }
+      function _histDaysHtml(list, opts) {
+        opts = opts || {};
         const alive = new Set((state.finTrash || []).map(x => x.id));
         const byDay = {};
-        log.forEach(e => { const d = localIso(new Date(e.at)); (byDay[d] = byDay[d] || []).push(e); });
+        list.forEach(x => { const d = localIso(new Date(x.e.at)); (byDay[d] = byDay[d] || []).push(x); });
         const days = Object.keys(byDay).sort().reverse();
-        const dayLabel = d => { const t = todayIso(); if (d === t) return "Сегодня"; const y = localIso(new Date(Date.now() - 864e5)); if (d === y) return "Вчера"; return formatDate(d); };
+        const today = todayIso(), yest = localIso(new Date(Date.now() - 864e5));
+        const dayLabel = d => { if (d === today) return "Сегодня"; if (d === yest) return "Вчера"; const dt = new Date(d + "T12:00:00"); return dt.toLocaleDateString("ru-RU", dt.getFullYear() === new Date().getFullYear() ? { day: "numeric", month: "long" } : { day: "numeric", month: "long", year: "numeric" }); };
+        const row = ({ e, v }) => {
+          const t = new Date(e.at).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
+          const canUndo = e.trashId && alive.has(e.trashId);
+          const deal = e.projectId && (state.savedProjects || []).some(p => p.id === e.projectId);
+          const dealHtml = !opts.noDeal && e.projectName && !(v.kind === "del" && v.sub === e.projectName)
+            ? (deal ? `<a href="#" class="act-link" data-pid="${escapeHtml(e.projectId)}" onclick="event.preventDefault();app.loadSavedProject(this.dataset.pid)">${escapeHtml(e.projectName)}</a>` : `<span>${escapeHtml(e.projectName)}</span>`) : "";
+          const right = canUndo
+            ? `<button class="btn small act-undo" data-tid="${escapeHtml(e.trashId)}" onclick="app.restoreTrash(this.dataset.tid)">${icon("refresh", 13)} Вернуть</button>`
+            : e.restoredAt ? `<span class="act-chip">${icon("check", 12)} Возвращено</span>`
+            : v.amt ? `<span class="act-amt ${v.sign === "+" ? "is-in" : "is-out"}">${v.sign}${money(v.amt)}</span>` : "";
+          return `<div class="act-item act-${v.kind}${e.restoredAt ? " is-restored" : ""}">
+            ${iconBadge(v.ic, v.tone)}
+            <div class="act-main">
+              <div class="act-title">${escapeHtml(v.title)}${v.sub ? ` <span class="act-sub">· ${escapeHtml(v.sub)}</span>` : ""}</div>
+              <div class="act-meta"><span class="act-time">${escapeHtml(t)}</span>${dealHtml ? `<span class="act-dot">·</span>${dealHtml}` : ""}${v.kind === "del" && v.amt ? `<span class="act-dot">·</span><span>${v.sign}${money(v.amt)}</span>` : ""}</div>
+            </div>
+            <div class="act-right">${right}</div>
+          </div>`;
+        };
+        const daySummary = items => {
+          const inc = items.filter(x => x.v.kind === "money" && x.v.sign === "+").reduce((s, x) => s + x.v.amt, 0);
+          const dels = items.filter(x => x.v.kind === "del").length;
+          return `${items.length} ${plural(items.length, "действие", "действия", "действий")}${inc ? ` · <span class="act-sum-in">+${money(inc)}</span>` : ""}${dels ? ` · ${dels} ${plural(dels, "удаление", "удаления", "удалений")}` : ""}`;
+        };
+        return days.map(d => `
+          <div class="act-day"><span>${escapeHtml(dayLabel(d))}</span><span class="act-day-sum">${daySummary(byDay[d])}</span></div>
+          <div class="act-list">${byDay[d].map(row).join("")}</div>
+        `).join("");
+      }
+      function renderSettingsHistory() {
+        _finTrashPrune();
+        const all = (state.actionLog || []).map(e => ({ e, v: _histParse(e) }));
+        const FILTERS = [["all", "Все"], ["money", "Оплаты"], ["status", "Этапы"], ["del", "Удаления"]];
+        const count = k => k === "all" ? all.length : all.filter(x => x.v.kind === k || (k === "money" && x.v.kind === "restore")).length;
+        const list = _histFilter === "all" ? all : all.filter(x => x.v.kind === _histFilter || (_histFilter === "money" && x.v.kind === "restore"));
         return `
-          <div class="panel" style="box-shadow:none">
-            <h2 style="display:flex;align-items:center;gap:9px">${iconBadge("list", "var(--primary)")} История действий</h2>
-            <p class="u-meta-13" style="margin:0 0 14px">Что происходило в CRM за ${JOURNAL_DAYS} дней: статусы, оплаты, удаления. Удалённое можно вернуть ${FIN_TRASH_DAYS} дней кнопкой «Вернуть».</p>
-            ${log.length ? days.map(d => `
-              <div class="act-day">${escapeHtml(dayLabel(d))}</div>
-              ${byDay[d].map(e => {
-                const t = new Date(e.at).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
-                const canUndo = e.trashId && alive.has(e.trashId);
-                const deal = e.projectId && (state.savedProjects || []).some(p => p.id === e.projectId);
-                return `<div class="act-row${e.trashId ? " is-del" : ""}">
-                  <span class="act-time">${escapeHtml(t)}</span>
-                  <div class="act-main">
-                    <div class="act-text">${escapeHtml(e.text)}</div>
-                    ${e.projectName ? `<div class="act-deal">${deal ? `<a href="#" onclick="event.preventDefault();app.loadSavedProject('${escapeHtml(e.projectId)}')">${escapeHtml(e.projectName)}</a>` : escapeHtml(e.projectName)}</div>` : ""}
-                  </div>
-                  ${canUndo ? `<button class="btn small primary" onclick="app.restoreTrash('${escapeHtml(e.trashId)}')">Вернуть</button>`
-                    : e.restoredAt ? `<span class="act-done">возвращено</span>` : ""}
-                </div>`;
-              }).join("")}
-            `).join("") : emptyState({ icon: "list", size: "sm", title: "Пока пусто", text: "Действия начнут записываться с этого момента." })}
+          <div class="panel act-panel">
+            <div class="act-head">
+              <h2 style="display:flex;align-items:center;gap:9px;margin:0">${iconBadge("list", "var(--primary)")} История действий</h2>
+              <div class="date-preset-row act-filters" role="tablist" aria-label="Фильтр истории">
+                ${FILTERS.map(([k, l]) => `<button class="date-preset-btn ${_histFilter === k ? "active" : ""}" data-f="${k}" onclick="app.setHistFilter(this.dataset.f)">${l}<span class="act-count">${count(k)}</span></button>`).join("")}
+              </div>
+            </div>
+            <p class="mini-note" style="margin:6px 0 4px">Что происходило в CRM за ${JOURNAL_DAYS} дней. Удалённое возвращается кнопкой «Вернуть» ${FIN_TRASH_DAYS} дней.</p>
+            ${list.length ? _histDaysHtml(list) : emptyState({ icon: "list", size: "sm", title: all.length ? "Ничего по этому фильтру" : "Пока пусто",
+                text: all.length ? "Выберите «Все», чтобы увидеть всю историю." : "Действия начнут записываться с этого момента." })}
           </div>`;
       }
       function finTrashLinkHtml(projectId) {
@@ -16852,30 +16903,29 @@
 
       function renderActivityLog() {
         const proj = state.savedProjects.find(p => p.id === state.activeProjectId);
-        const log = proj?.activity || [];
-        /* Вкладка была единственной без панели и заголовка: на фоне страницы висела
-           одна серая строка, и вкладка выглядела недоделанной рядом с соседними. */
+        /* С 14.12.2026 вкладка рисуется тем же кодом, что «Настройки → История»:
+           значок типа, сумма справа, дни со сводкой. Источники: общий журнал по
+           этой сделке (в нём и удаления с «Вернуть») + старые записи истории
+           сделки, которых в журнале ещё нет (журнал ведётся с 14.12.2026). */
+        const pid = state.activeProjectId;
+        const fromLog = (state.actionLog || []).filter(e => e.projectId === pid || (e.trashId && (state.finTrash || []).some(t => t.id === e.trashId && t.projectId === pid)));
+        const seen = fromLog.map(e => [e.text, Date.parse(e.at)]);
+        const old = ((proj && proj.activity) || []).filter(a => !seen.some(([t, ts]) => t === a.text && Math.abs(ts - Date.parse(a.date)) < 5000))
+          .map(a => ({ id: "", at: a.date, text: a.text, projectId: pid, projectName: (proj && proj.name) || "" }));
+        const all = [...fromLog, ...old].sort((x, y) => Date.parse(y.at) - Date.parse(x.at)).map(e => ({ e, v: _histParse(e) }));
         return `
           <div class="panel">
             <div class="section-title">
               <div>
                 <h1>${h1Icon("list")}История</h1>
-                <p>Что и когда происходило с этой сделкой.</p>
+                <p>Что и когда происходило с этой сделкой: этапы, оплаты, удаления. Удалённое возвращается кнопкой «Вернуть» ${FIN_TRASH_DAYS} дней.</p>
               </div>
             </div>
-            ${log.length === 0 ? emptyState({
+            ${all.length ? _histDaysHtml(all, { noDeal: true }) : emptyState({
               icon: "tasks",
               title: "История пуста",
               text: "Действия по сделке начнут записываться с этого момента.",
-            }) : ""}
-            ${log.map(e => {
-              const d = new Date(e.date);
-              const ds = d.toLocaleDateString("ru-RU", { day:"2-digit", month:"short" }) + " " + d.toLocaleTimeString("ru-RU", { hour:"2-digit", minute:"2-digit" });
-              return `<div style="display:flex;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)">
-                <div style="font-size:12px;color:var(--muted);white-space:nowrap;padding-top:2px;min-width:80px">${escapeHtml(ds)}</div>
-                <div style="font-size:13px">${escapeHtml(e.text)}</div>
-              </div>`;
-            }).join("")}
+            })}
           </div>`;
       }
 
@@ -37601,6 +37651,7 @@ Email: _____________________              Email: _____________________
         openFinTrash,
         restoreTrash,
         restoreDailySnapshot,
+        setHistFilter,
         closeFinTrash,
         restoreFinTrash,
         setEditTransactionField,

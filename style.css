@@ -13018,22 +13018,42 @@ div.deal-cal-row:hover { background: var(--panel2); border-color: var(--line); }
   .fin-trash-row .btn { grid-column: 1 / -1; justify-content: center; min-height: 40px; }
 }
 
-/* История действий в настройках (14.12.2026) */
-.act-day { margin: 16px 0 6px; font-size: 12px; font-weight: 750; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
-.act-row { display: grid; grid-template-columns: 52px 1fr auto; align-items: center; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--line); }
-.act-row.is-del .act-text { color: var(--text-danger, var(--red)); }
-.act-time { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+/* История действий в настройках (14.12.2026, дизайн v502) */
+.act-panel { box-shadow: none; }
+.act-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.act-filters { margin: 0; }
+.act-count { margin-left: 6px; font-size: 11px; opacity: .7; font-variant-numeric: tabular-nums; }
+.act-day { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 18px 0 8px; font-size: 12px; font-weight: 750; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.act-day-sum { text-transform: none; letter-spacing: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.act-list { display: flex; flex-direction: column; gap: 6px; }
+.act-item { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--panel2); transition: border-color .15s; }
+.act-item:hover { border-color: rgb(var(--primary-rgb) / .35); }
+.act-item.act-del { background: color-mix(in srgb, var(--text-danger) 3.5%, var(--panel2)); border-color: color-mix(in srgb, var(--text-danger) 16%, var(--line)); }
+.act-item.is-restored { opacity: .7; }
 .act-main { min-width: 0; }
-.act-text { font-size: 13px; }
-.act-deal { font-size: 12px; color: var(--muted); margin-top: 2px; }
-.act-deal a { color: var(--primary-text, var(--primary)); text-decoration: none; }
-.act-done { font-size: 12px; color: var(--text-success, var(--green)); white-space: nowrap; }
+.act-title { font-size: 14px; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.act-sub { font-weight: 500; color: var(--muted); }
+.act-meta { display: flex; align-items: center; gap: 6px; margin-top: 2px; font-size: 12px; color: var(--muted); min-width: 0; }
+.act-meta > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.act-time { font-variant-numeric: tabular-nums; flex-shrink: 0; }
+.act-dot { opacity: .5; flex-shrink: 0; }
+.act-link { color: var(--primary-text, var(--primary)); text-decoration: none; }
+.act-link:hover { text-decoration: underline; }
+.act-right { display: flex; align-items: center; }
+.act-amt { font-family: var(--font-display); font-weight: 700; font-size: 15px; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; white-space: nowrap; }
+.act-amt.is-in { color: var(--text-success); }
+.act-amt.is-out { color: var(--text-danger); }
+.act-undo { border-color: color-mix(in srgb, var(--text-danger) 35%, var(--line)); }
+.act-chip { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: var(--r-sm); font-size: 12px; font-weight: 650; color: var(--text-success); background: color-mix(in srgb, var(--text-success) 12%, transparent); white-space: nowrap; }
 @media (max-width: 640px) {
-  .act-row { grid-template-columns: 44px 1fr; }
-  .act-row .btn, .act-row .act-done { grid-column: 2; justify-self: start; }
+  .act-item { grid-template-columns: auto 1fr; }
+  .act-right { grid-column: 2; }
+  .act-right .btn { min-height: 40px; }
+  .act-day { flex-direction: column; gap: 2px; }
 }
 
 /* Копии по дням (14.12.2026) */
 .snap-list { display: flex; flex-direction: column; gap: 6px; max-height: 320px; overflow-y: auto; }
 .snap-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--panel); }
 .snap-day { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 650; }
+.act-sum-in { color: var(--text-success); }

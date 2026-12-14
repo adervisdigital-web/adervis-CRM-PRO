@@ -2650,10 +2650,10 @@ module.exports = async function ({ browser, baseUrl, test }) {
     const история = await p.evaluate(() => document.getElementById("appContent").textContent.replace(/\s+/g, " "));
     assert(/История действий/.test(история) && /Удалено поступление/.test(история), "уведомление не открыло «Историю действий» с записью");
 
-    await p.evaluate(() => { const b = [...document.querySelectorAll(".act-row .btn")].find(x => /Вернуть/.test(x.textContent)); b.click(); });
+    await p.evaluate(() => { const b = [...document.querySelectorAll(".act-item .btn")].find(x => /Вернуть/.test(x.textContent)); b.click(); });
     await p.waitForTimeout(300);
     const послеВозврата = await p.evaluate(() => document.getElementById("appContent").textContent.replace(/\s+/g, " "));
-    assert(/возвращено/.test(послеВозврата), "в истории нет отметки «возвращено»");
+    assert(/возвращено/i.test(послеВозврата), "в истории нет отметки «возвращено»");
     await p.evaluate(() => { window.app.loadSavedProject("d_t"); window.app.setDealView("finance"); });
     await p.waitForTimeout(250);
     assert(await естьСтрока(), "поступление не вернулось в сделку");
