@@ -2661,5 +2661,30 @@ module.exports = async function ({ browser, baseUrl, test }) {
     await ctx.close();
   });
 
+  await test("«Новая сделка» не стирает общие настройки: свои разделы пакетов и каталога, статьи финансов, разделы базы знаний", async () => {
+    const ctx = await browser.newContext({ viewport: { width: 1100, height: 900 } });
+    const p = await ctx.newPage();
+    await p.addInitScript(({ key }) => {
+      localStorage.setItem("adervis_local_mode", "1"); localStorage.setItem("adervis_tour_done", "1"); localStorage.setItem("adervis_onboarded", "1");
+      if (sessionStorage.getItem("seeded")) return; sessionStorage.setItem("seeded", "1");
+      localStorage.setItem(key, JSON.stringify({ savedProjects: [],
+        customPkgCats: [{ id: "pc:t", label: "Мой раздел" }], pkgCatsHidden: { video: true },
+        customCatalogGroups: [{ id: "g:t", label: "Своя группа" }], financeArticles: { payment: ["Своя статья"] },
+        customKbCats: [{ id: "k1", label: "База" }], publicCalcEnabled: true }));
+    }, { key: STORAGE_KEY });
+    await p.goto(baseUrl + "/index.html", { waitUntil: "load" });
+    await p.waitForFunction(() => { const el = document.getElementById("appContent"); return el && el.innerHTML.trim().length > 0; }, { timeout: 20000 });
+    await p.evaluate(() => window.app.newProject());
+    await p.waitForTimeout(500);
+    const st = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), STORAGE_KEY);
+    assertEqual((st.customPkgCats || []).length, 1, "свои разделы пакетов стёрты");
+    assertEqual(!!(st.pkgCatsHidden || {}).video, true, "скрытые разделы пакетов стёрты");
+    assertEqual((st.customCatalogGroups || []).length, 1, "свои разделы каталога стёрты");
+    assertEqual(((st.financeArticles || {}).payment || [])[0], "Своя статья", "статьи финансов стёрты");
+    assertEqual((st.customKbCats || []).length, 1, "разделы базы знаний стёрты");
+    assertEqual(st.publicCalcEnabled, true, "«Публичный калькулятор» выключился");
+    await ctx.close();
+  });
+
   await context.close();
 };

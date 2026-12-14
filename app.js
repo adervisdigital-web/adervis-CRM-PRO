@@ -9,7 +9,7 @@
          номер сборки уже есть, уже поднимается на каждый выпуск и уже проверяется
          CI (без нового CACHE_NAME правка не доедет до людей, см. .github/workflows).
          Сторож в tests/suites/assets.js держит эти два числа в согласии. */
-      const APP_BUILD = 499;
+      const APP_BUILD = 500;
       const APP_VERSION = "4." + APP_BUILD;
       /* Загрузочный экран (#boot в index.html) уходит по знаку отсюда: «сессия есть, данные
          грузятся» (не держим дольше 1,6 с, дальше свой скелетон) и «готово». Без знака он
@@ -12293,9 +12293,19 @@
           actionLog: deepClone(state.actionLog || []),
           knowledgeDocs: deepClone(state.knowledgeDocs || []),
           telegramChatIds: deepClone(state.telegramChatIds || []),
-          proposalTemplates: deepClone(state.proposalTemplates)
+          proposalTemplates: deepClone(state.proposalTemplates),
+          // 14.12.2026: «Новая сделка» и мастер пересобирают состояние из defaultState()
+          // и этого списка — всё, чего в нём не было, молча стиралось: свои разделы
+          // пакетов и каталога, статьи финансов, разделы базы знаний, шаблоны брифов,
+          // «Публичный калькулятор» (проверено живым прогоном). Добавляя ОБЩЕЕ поле
+          // в state, впиши его в _GLOBAL_EXTRA_KEYS.
+          ..._GLOBAL_EXTRA_KEYS.reduce((o, k) => { if (state[k] !== undefined) o[k] = deepClone(state[k]); return o; }, {})
         };
       }
+      const _GLOBAL_EXTRA_KEYS = ["catalogGroupsHidden", "customCatalogGroups", "catalogSubsHidden", "customSubgroups",
+        "pkgCatsHidden", "customPkgCats", "pkgHidden", "customBriefTypes", "briefTemplates", "customKbCats", "kbCatNames",
+        "deletedKbDocs", "financeArticles", "itemCustomGroup", "publicCalcEnabled", "catalogCostPct", "aiProposalCount",
+        "promo", "clientMode", "crmView", "clientsView", "crmSort", "dealRailManual"];
 
       function newProject() {
         if (autoSaveTimer) clearTimeout(autoSaveTimer);
