@@ -1980,7 +1980,12 @@ module.exports = async function ({ browser, baseUrl, test }) {
           цвет: getComputedStyle(x).color,
         }));
         const подписан = метки.find((m) => /Подписан/.test(m.текст));
-        const категория = метки.find((m) => !/Подписан/.test(m.текст));
+        // Категория с 16.12 не серая метка, а значок с подписью: сравниваем
+        // статус с обычной меткой, поставленной в ту же карточку.
+        const проба = document.createElement("span");
+        проба.className = "badge"; проба.textContent = "x"; карточка.appendChild(проба);
+        const категория = { фон: getComputedStyle(проба).backgroundColor };
+        проба.remove();
         resolve({ подписан, категория });
       }, 700));
     });
@@ -2981,6 +2986,46 @@ module.exports = async function ({ browser, baseUrl, test }) {
     await page.setViewportSize({ width: 1280, height: 900 });
   });
 
+  // «Дальше: …» в шапке сделки (сборка 504): одно нажатие переводит сделку на
+  // следующий этап и сразу показывает новый шаг; на «Брифе» кнопка ведёт во
+  // вкладку КП, а этап не трогает (КП ещё не отправлено).
+  await test("сделка: кнопка «Дальше» в шапке переводит этап, на «Брифе» открывает КП", async () => {
+    await dismissStaleDialog(page);
+    await page.evaluate(() => window.app.go("home"));
+    await page.waitForTimeout(250);
+    const card = await page.$(".deal-card");
+    assert(card, "нет ни одной сделки на главной");
+    await card.click();
+    await page.waitForTimeout(500);
+    const стат = () => page.evaluate(() => JSON.parse(localStorage.getItem("adervis_pro_381_state") || "{}").project?.crmStatus);
+
+    await page.evaluate(() => window.app.updateProject("crmStatus", "Бриф"));
+    await page.waitForTimeout(400);
+    let txt = await page.$eval(".deal-next-step", (e) => e.textContent.trim());
+    assert(/Отправить КП/.test(txt), "на «Брифе» кнопка должна звать отправить КП: " + txt);
+    await page.click(".deal-next-step");
+    await page.waitForTimeout(500);
+    assertEqual(await стат(), "Бриф", "кнопка на «Брифе» не должна сама ставить «КП отправлено»");
+    assert(await page.$(".deal-tab.active") && /КП/.test(await page.$eval(".deal-tab.active", (e) => e.textContent)),
+      "на «Брифе» кнопка должна открыть вкладку КП");
+
+    await page.evaluate(() => window.app.updateProject("crmStatus", "Договор"));
+    await page.waitForTimeout(400);
+    await page.click(".deal-next-step");
+    await page.waitForTimeout(500);
+    assertEqual(await стат(), "Предоплата", "«Получить предоплату» должна перевести сделку на «Предоплату»");
+    txt = await page.$eval(".deal-next-step", (e) => e.textContent.trim());
+    assert(/Начать работу/.test(txt), "после перехода кнопка должна показать следующий шаг: " + txt);
+
+    await page.evaluate(() => window.app.updateProject("crmStatus", "Завершённые"));
+    await page.waitForTimeout(400);
+    assert(!(await page.$(".deal-next-step")), "у завершённой сделки кнопки «Дальше» быть не должно");
+    // Вернуть сделку в воронку: следующие тесты ищут её на главной.
+    await page.evaluate(() => window.app.updateProject("crmStatus", "КП отправлено"));
+    await page.waitForTimeout(300);
+    await dismissStaleDialog(page);
+  });
+
   // Вкладка «Договор» в сделке: выбор шаблона на месте, договор сразу привязан к
   // сделке и клиенту. Раньше связку выставляли двумя селектами вручную, а до тех
   // пор «Подставить из сделки» не находило данных.
@@ -3001,10 +3046,10 @@ module.exports = async function ({ browser, baseUrl, test }) {
 
     await page.evaluate(() => window.app.setDealView("contract"));
     await page.waitForTimeout(350);
-    const tpls = await page.$$eval(".deal-contract-tpl", (els) => els.length);
+    const tpls = await page.$$eval(".tpl-card", (els) => els.length);
     assert(tpls > 0, "на вкладке «Договор» нет ни одного шаблона");
 
-    await page.click(".deal-contract-tpl");
+    await page.click(".tpl-card");
     await page.waitForTimeout(600);
 
     const made = await page.evaluate((id) => {

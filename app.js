@@ -9,7 +9,7 @@
          номер сборки уже есть, уже поднимается на каждый выпуск и уже проверяется
          CI (без нового CACHE_NAME правка не доедет до людей, см. .github/workflows).
          Сторож в tests/suites/assets.js держит эти два числа в согласии. */
-      const APP_BUILD = 503;
+      const APP_BUILD = 504;
       const APP_VERSION = "4." + APP_BUILD;
       /* Загрузочный экран (#boot в index.html) уходит по знаку отсюда: «сессия есть, данные
          грузятся» (не держим дольше 1,6 с, дальше свой скелетон) и «готово». Без знака он
@@ -30196,6 +30196,18 @@
                 ${/* Плашка срока — кнопка (владелец 12.10: «сделай, чтобы кнопка дедлайна нажималась»):
                       открывает карточку сделки сразу на поле дедлайна — сдвинуть или убрать срок */""}
                 ${(() => { const u = dealDeadlineUrgency(state.project); if (!u || u.level === "ok") return ""; const pid = String(state.activeProjectId || "").replace(/'/g, ""); return `<button type="button" class="deal-deadline-pill" onclick="app.openDealModal('${pid}','deadline')" title="Изменить дедлайн" style="font-size:12px;font-weight:800;color:${u.color};background:${u.level==="overdue"||u.level==="critical"?"rgba(220,38,38,.12)":"rgba(202,138,4,.12)"};border:1px solid ${u.level==="overdue"||u.level==="critical"?"rgba(220,38,38,.35)":"rgba(202,138,4,.35)"};padding:3px 9px;border-radius:99px">${icon("calendar", 11)} ${escapeHtml(u.label)}</button>`; })()}
+                ${/* «Что дальше» одной кнопкой (очередь мобильного аудита 08.12: «этап
+                      одной кнопкой»). Подписи DEAL_NEXT_ACTIONS лежали в коде без
+                      дела. Кнопка переводит сделку на следующий этап; на «Брифе»
+                      она ведёт во вкладку КП: «Отправить КП» должно отправлять КП,
+                      а не только ставить отметку этапа. На телефоне строка плашек
+                      листается, поэтому кнопка там стоит первой (order в CSS). */""}
+                ${nextCrm && nextActionLabel && state.project.crmStatus !== CRM_ARCHIVED ? (() => {
+                  const toKp = (state.project.crmStatus || "Лид") === "Бриф";
+                  const go = toKp ? `app.setDealView('proposal')` : `app.updateProject('crmStatus','${nextCrm}')`;
+                  const hint = toKp ? "Открыть вкладку КП: собрать и отправить предложение клиенту" : `Перевести сделку на этап «${nextCrm}»`;
+                  return `<button type="button" class="deal-next-step" onclick="${go}" title="${escapeHtml(hint)}"><span class="deal-next-step-k">Дальше</span> ${escapeHtml(nextActionLabel)} ${icon("chevron", 11)}</button>`;
+                })() : ""}
                 </div>
               </div>
 
@@ -36777,12 +36789,7 @@ Email: _____________________              Email: _____________________
 
             <h3 style="font-size:14px;margin:0 0 10px">${mine.length ? "Добавить ещё договор" : "Создать договор по шаблону"}</h3>
             <div class="grid three">
-              ${CONTRACT_TEMPLATES.map(t => `
-                <button class="deal-contract-tpl" onclick="app.createDealContract('${t.id}')" title="${escapeHtml(t.desc || "")}">
-                  <span class="deal-contract-tpl-cat">${escapeHtml(t.category || "Прочее")}</span>
-                  <span class="deal-contract-tpl-name">${escapeHtml(t.name)}</span>
-                  <span class="deal-contract-tpl-desc">${escapeHtml(t.desc || "")}</span>
-                </button>`).join("")}
+              ${CONTRACT_TEMPLATES.map(t => contractTplCardHtml(t, `app.createDealContract('${t.id}')`)).join("")}
             </div>
             <p class="u-meta" style="margin-top:12px">
               Реквизиты подставятся при создании, а текст можно править
@@ -36790,6 +36797,35 @@ Email: _____________________              Email: _____________________
             </p>
           </div>
         `;
+      }
+
+      /* Значок и цвет категории договора — тот же язык, что у разделов каталога и
+         пакетов (значок в плашке цвета раздела). Восемь шаблонов стояли серыми
+         одинаковыми плитками, а во вкладке «Договор» сделки те же шаблоны были
+         нарисованы другой разметкой. Теперь одна карточка на оба места.
+         Своя категория (поле свободное) получает спокойный «документ». */
+      const CONTRACT_CAT_STYLE = {
+        "Видео": { ic: "video", color: "var(--primary2)" },
+        "Фото": { ic: "camera", color: "var(--blue)" },
+        "Мероприятие": { ic: "stage", color: "var(--orange)" },
+        "Подписка": { ic: "refresh", color: "var(--cyan)" },
+        "Свадьба": { ic: "gift", color: "var(--tint-pink)" },
+        "Закрывающие": { ic: "check", color: "var(--green)" },
+        "Подряд": { ic: "team", color: "var(--yellow)" },
+        "Согласия": { ic: "person", color: "var(--red)" },
+      };
+      function contractCatStyle(cat) {
+        return CONTRACT_CAT_STYLE[String(cat || "").trim()] || { ic: "doc", color: "var(--muted)" };
+      }
+      function contractTplCardHtml(t, onclickJs) {
+        const cs = contractCatStyle(t.category);
+        return `
+          <button type="button" class="tpl-card" style="--tc:${cs.color}" onclick="${onclickJs}">
+            <span class="tpl-card-head">${iconBadge(cs.ic, cs.color, 30)}<span class="tpl-card-cat">${escapeHtml(t.category || "Прочее")}</span></span>
+            <h3>${escapeHtml(t.name)}</h3>
+            <p>${escapeHtml(t.desc || "")}</p>
+            <span class="tpl-card-foot"><span class="tpl-card-go" aria-hidden="true">Создать договор ${icon("chevron", 11)}</span></span>
+          </button>`;
       }
 
       function renderContracts() {
@@ -36926,16 +36962,10 @@ Email: _____________________              Email: _____________________
                     свой ручной hover — рамка менялась, а тень и подъём, как у
                     карточек каталога, не работали. Теперь одна разметка и один
                     вид у всех карточек-плиток продукта. */""}
-              ${CONTRACT_TEMPLATES.map(tpl => `
-                <button type="button" class="tpl-card" onclick="app.createContractFromTemplate('${tpl.id}')">
-                  <h3>${escapeHtml(tpl.name)}</h3>
-                  <p>${escapeHtml(tpl.desc)}</p>
-                  ${/* Карточка — кнопка, но ничем не говорила, что по нажатию сразу
-                        создаётся договор. Подсказка проявляется под курсором справа
-                        от категории; на тач-экранах видна всегда. */""}
-                  <span class="tpl-card-foot"><span class="badge">${escapeHtml(tpl.category)}</span><span class="tpl-card-go" aria-hidden="true">Создать</span></span>
-                </button>
-              `).join("")}
+              ${/* Карточка — кнопка, но ничем не говорила, что по нажатию сразу
+                    создаётся договор. Подсказка «Создать договор» проявляется под
+                    курсором; на тач-экранах видна всегда. */""}
+              ${CONTRACT_TEMPLATES.map(tpl => contractTplCardHtml(tpl, `app.createContractFromTemplate('${tpl.id}')`)).join("")}
             </div>`;
 
         return `
@@ -37004,9 +37034,12 @@ Email: _____________________              Email: _____________________
                   const сумма = deal && Number(deal.total) ? money(Number(deal.total)) : "";
                   return `
                   <article class="contract-card" onclick="app.openContractEdit('${c.id}')">
-                    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:8px">
-                      <h3 style="margin:0;font-size:15px">${escapeHtml(c.name)}</h3>
-                      <span class="badge">${escapeHtml(c.category||"Прочее")}</span>
+                    <div class="contract-card-head">
+                      ${(() => { const cs = contractCatStyle(c.category); return iconBadge(cs.ic, cs.color, 30); })()}
+                      <div style="min-width:0;flex:1">
+                        <h3 style="margin:0;font-size:15px">${escapeHtml(c.name)}</h3>
+                        <span class="contract-card-cat">${escapeHtml(c.category||"Прочее")}</span>
+                      </div>
                     </div>
                     <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px">
                       <span class="badge ${st.cls}" style="font-size:11px">${escapeHtml(st.label)}</span>
