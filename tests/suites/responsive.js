@@ -1456,8 +1456,32 @@ module.exports = async function ({ browser, baseUrl, test, shotDir }) {
     try {
       await page.evaluate(() => { window.app.go("deal"); window.app.setDealView("estimate"); });
       await page.waitForTimeout(800);
+      /* 16.12.2026: свёрнутая строка на телефоне — две строки (название; дата и
+         сумма), без действий и без «В итоге». Действия и подпись — у раскрытой. */
+      const compact = await page.evaluate(() => {
+        const item = document.querySelector(".estimate-stage article.item.is-collapsed");
+        if (!item) return null;
+        const q = item.querySelector(".line-quick");
+        const n = item.querySelector(".line-name-input").getBoundingClientRect();
+        const p = item.querySelector(".price-editor .price").getBoundingClientRect();
+        const d = item.querySelector(".line-date-meta");
+        const dr = d ? d.getBoundingClientRect() : null;
+        return { h: Math.round(item.getBoundingClientRect().height), quickHidden: !q || getComputedStyle(q).display === "none",
+          nameW: Math.round(n.width), priceBelowName: p.top >= n.bottom - 2,
+          dateRowWithPrice: !dr || Math.min(dr.bottom, p.bottom) - Math.max(dr.top, p.top) > 1 };
+      });
+      assert(compact, "не нашлась свёрнутая позиция сметы");
+      assert(compact.h <= 92, `свёрнутая позиция на телефоне высотой ${compact.h}px — снова четыре строки вместо двух`);
+      assert(compact.quickHidden, "в свёрнутой строке на телефоне снова стоят «в опции / копия / удалить»");
+      assert(compact.nameW >= 200, `название позиции ужато до ${compact.nameW}px`);
+      assert(compact.priceBelowName && compact.dateRowWithPrice, "сумма не на строке с датой под названием");
+      await page.evaluate(() => {
+        const a = document.querySelector(".estimate-stage article.item.is-collapsed");
+        window.app.toggleLineCollapse(a.dataset.line);
+      });
+      await page.waitForTimeout(900);
       const res = await page.evaluate(() => {
-        const item = document.querySelector(".estimate-stage .item");
+        const item = document.querySelector(".estimate-stage article.item:not(.is-collapsed)");
         if (!item) return null;
         // С 30.09.2026 действия — значками в строке суммы (.line-quick).
         const bar = item.querySelector(".line-quick");

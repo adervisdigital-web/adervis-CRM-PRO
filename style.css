@@ -13104,3 +13104,38 @@ div.deal-cal-row:hover { background: var(--panel2); border-color: var(--line); }
 .stage-sheet-mark { width: 18px; display: inline-flex; justify-content: center; color: var(--primary2); font-size: 11px; }
 .stage-sheet-item.is-done .sidebar-label { color: var(--muted); }
 .stage-sheet-item.is-done .stage-sheet-mark { color: var(--green); }
+
+/* Свёрнутая позиция сметы на телефоне: две строки вместо четырёх (16.12).
+   Было 142px на позицию: название, дата, «В итоге» и сумма шли каждое своей
+   строкой, и у сметы из 21 позиции набегало почти 3 000px прокрутки. Теперь
+   название во всю ширину, под ним дата слева и сумма справа, значок раздела
+   на обе строки. Действия (в опции, копия, удалить) живут в раскрытой
+   позиции: в свёрнутом списке корзина у суммы в каждой строке просила промаха. */
+@media (max-width: 768px) {
+  .estimate-stage .item.is-collapsed > .item-top {
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+    grid-template-areas: "h i n n" "h i d p" "h i b p";
+    column-gap: 10px; row-gap: 0; align-items: center;
+  }
+  .estimate-stage .item.is-collapsed > .item-top > div:first-child,
+  .estimate-stage .item.is-collapsed > .item-top > div:first-child > .u-flex1-min0 { display: contents !important; }
+  .estimate-stage .item.is-collapsed .item-top .drag-handle { grid-area: h; }
+  .estimate-stage .item.is-collapsed .item-top .line-ico { grid-area: i; margin-top: 0; }
+  .estimate-stage .item.is-collapsed { padding: 12px 14px; }
+  .estimate-stage .item.is-collapsed .line-name-input { grid-area: n; font-size: 15px; padding-block: 1px; min-height: 30px; height: 30px; }
+  .estimate-stage .item.is-collapsed .line-date-meta { grid-area: d; margin: 0 0 0 7px; white-space: nowrap; min-width: 0; overflow: hidden; }
+  .estimate-stage .item.is-collapsed .badges { grid-area: b; margin: 2px 0 0 6px; }
+  .estimate-stage .item.is-collapsed .price-editor { grid-area: p; width: auto; justify-content: flex-end; }
+  .estimate-stage .item.is-collapsed .line-quick { display: none; }
+  .estimate-stage .item.is-collapsed:not(.optional) .line-total-note { display: none; }
+  .estimate-stage .item.is-collapsed.optional .line-date-meta { display: none; }
+  .estimate-stage .item.is-collapsed.optional .price-editor { grid-column: 3 / 5; }
+  .estimate-stage .item.is-collapsed.optional .line-total-note { margin-left: 7px; }
+  .estimate-stage .item.is-collapsed .price { font-size: 19px; }
+}
+/* Перенос позиций в смете работает только мышью: на сенсорном экране ручка
+   ничего не делает и лишь отнимает ширину у названия. */
+@media (max-width: 768px) and (hover: none) {
+  .estimate-stage .item .item-top .drag-handle { display: none; }
+}
