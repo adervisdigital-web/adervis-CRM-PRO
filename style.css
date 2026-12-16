@@ -13139,3 +13139,25 @@ div.deal-cal-row:hover { background: var(--panel2); border-color: var(--line); }
 @media (max-width: 768px) and (hover: none) {
   .estimate-stage .item .item-top .drag-handle { display: none; }
 }
+
+/* Шапка этапа сметы на телефоне: название и сумма в одной строке (17.12).
+   Было три строки: название, описание, потом отдельной строкой сумма и
+   «Свернуть». Теперь сумма и стрелка справа от названия, описание под ними
+   во всю ширину. Подпись кнопки остаётся для диктора (aria-label). */
+@media (max-width: 768px) {
+  .estimate-stage .stage-header {
+    display: grid; grid-template-columns: 5px minmax(0, 1fr) auto;
+    grid-template-areas: "bar h2 right" "bar meta meta" "bar peek peek";
+    column-gap: 10px; row-gap: 0; align-items: center; padding: 12px 14px;
+  }
+  .estimate-stage .stage-header-left,
+  .estimate-stage .stage-header-text { display: contents; }
+  .estimate-stage .stage-color-bar { grid-area: bar; min-height: 0; }
+  .estimate-stage .stage-header h2 { grid-area: h2; font-size: 16px; min-width: 0; }
+  .estimate-stage .stage-header-meta { grid-area: meta; margin-top: 4px; }
+  .estimate-stage .stage-peek { grid-area: peek; }
+  .estimate-stage .stage-header-right { grid-area: right; gap: 8px; margin-left: 0; }
+  .estimate-stage .stage-header-right .price { font-size: 17px !important; }
+  .estimate-stage .stage-collapse-label { display: none; }
+  .estimate-stage .stage-collapse-btn { min-width: 36px; width: 36px; padding: 0; justify-content: center; }
+}

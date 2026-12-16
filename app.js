@@ -9,7 +9,7 @@
          номер сборки уже есть, уже поднимается на каждый выпуск и уже проверяется
          CI (без нового CACHE_NAME правка не доедет до людей, см. .github/workflows).
          Сторож в tests/suites/assets.js держит эти два числа в согласии. */
-      const APP_BUILD = 506;
+      const APP_BUILD = 507;
       const APP_VERSION = "4." + APP_BUILD;
       /* Загрузочный экран (#boot в index.html) уходит по знаку отсюда: «сессия есть, данные
          грузятся» (не держим дольше 1,6 с, дальше свой скелетон) и «готово». Без знака он
@@ -24695,9 +24695,9 @@
                     вместе с кнопкой «Развернуть». */""}
               <div class="stage-header-right">
                 <div class="price" style="font-size:20px">${money(stageSum)}</div>
-                <button class="btn small no-print stage-collapse-btn ${isCollapsed ? "collapsed" : ""}" onclick="app.toggleStageCollapse('${stage.id}')">
+                <button class="btn small no-print stage-collapse-btn ${isCollapsed ? "collapsed" : ""}" onclick="app.toggleStageCollapse('${stage.id}')" aria-expanded="${!isCollapsed}" aria-label="${isCollapsed ? "Развернуть" : "Свернуть"} этап «${escapeHtml(stage.name)}»">
                   <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg>
-                  ${isCollapsed ? "Развернуть" : "Свернуть"}
+                  <span class="stage-collapse-label">${isCollapsed ? "Развернуть" : "Свернуть"}</span>
                 </button>
               </div>
             </div>
