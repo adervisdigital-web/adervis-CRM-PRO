@@ -13065,3 +13065,42 @@ div.deal-cal-row:hover { background: var(--panel2); border-color: var(--line); }
 .snap-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--panel); }
 .snap-day { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 650; }
 .act-sum-in { color: var(--text-success); }
+
+/* «‹ Разделы» / «‹ Назад» над заголовком раздела — только на телефоне (16.12).
+   Строка-ссылка, а не кнопка-плашка: это навигация, а не действие на странице. */
+.sec-back-row { display: none; }
+@media (max-width: 768px) {
+  .sec-back-row { display: block; margin: -8px 0 2px; }
+  .sec-back {
+    display: inline-flex; align-items: center; gap: 4px; position: relative;
+    margin: 0 0 0 -4px; padding: 3px 10px 3px 4px; border: 0; border-radius: var(--r-sm);
+    background: none; color: var(--primary2); font-family: inherit; font-size: 14px; font-weight: 600; line-height: 1.2; cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .sec-back::after { content: ""; position: absolute; inset: -12px -6px; }
+  .sec-back:active { background: rgb(var(--primary-rgb) / .12); }
+  .sec-back-ic { display: inline-flex; }
+  .sec-back-ic svg { transform: rotate(180deg); }
+  .plans-to-profile { display: none; }
+}
+[data-theme="light"] .sec-back { color: var(--primary); }
+
+/* Плашка текущего этапа вместо строки этапов — только на телефоне (16.12). */
+.deal-stage-chip { display: none; }
+@media (max-width: 768px) {
+  .deal-stage-progress { display: none; }
+  .deal-bar .deal-chips .deal-stage-chip {
+    display: inline-flex; align-items: center; gap: 6px; order: -2; flex-shrink: 0; position: relative;
+    padding: 4px 10px; border-radius: var(--r-pill); border: 1px solid rgb(var(--primary-rgb) / .55);
+    background: rgb(var(--primary-rgb) / .16); color: var(--text); font-family: inherit; font-size: 12px; font-weight: 700; line-height: 1.3; cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .deal-bar .deal-chips .deal-stage-chip::after { content: ""; position: absolute; inset: -8px -2px; }
+  .deal-stage-chip-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--primary2); box-shadow: 0 0 0 3px rgb(var(--primary-rgb) / .25); }
+  .deal-stage-chip svg { opacity: .7; }
+  .deal-stage-chip.is-archived { border-color: var(--line); background: var(--panel2); color: var(--muted); }
+  .deal-stage-chip.is-archived .deal-stage-chip-dot { background: var(--muted); box-shadow: none; }
+}
+.stage-sheet-mark { width: 18px; display: inline-flex; justify-content: center; color: var(--primary2); font-size: 11px; }
+.stage-sheet-item.is-done .sidebar-label { color: var(--muted); }
+.stage-sheet-item.is-done .stage-sheet-mark { color: var(--green); }

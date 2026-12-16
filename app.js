@@ -9,7 +9,7 @@
          номер сборки уже есть, уже поднимается на каждый выпуск и уже проверяется
          CI (без нового CACHE_NAME правка не доедет до людей, см. .github/workflows).
          Сторож в tests/suites/assets.js держит эти два числа в согласии. */
-      const APP_BUILD = 504;
+      const APP_BUILD = 505;
       const APP_VERSION = "4." + APP_BUILD;
       /* Загрузочный экран (#boot в index.html) уходит по знаку отсюда: «сессия есть, данные
          грузятся» (не держим дольше 1,6 с, дальше свой скелетон) и «готово». Без знака он
@@ -3489,7 +3489,38 @@
         return _mobileSheet === "config" ? "Пункты меню"
           : _mobileSheet === "tabs" ? "Разделы сделки"
           : _mobileSheet === "briefTypes" ? "Тип брифа"
+          : _mobileSheet === "stages" ? "Этап сделки"
           : "Разделы";
+      }
+
+      /* Этапы сделки на телефоне (16.12). Строка из десяти этапов в шапке сделки
+         занимала отдельный ряд и всё равно показывала три этапа из десяти —
+         остальные за правым краем. На телефоне её место заняла плашка текущего
+         этапа в ряду с «Дальше», а весь путь — в этом листе: пройденные с
+         галочкой, текущий отмечен, любой можно выбрать. */
+      function dealStageListHtml() {
+        const cur = state.project.crmStatus || CRM_STATUSES[0];
+        const archived = cur === CRM_ARCHIVED;
+        const curIdx = CRM_STATUSES.indexOf(cur);
+        return CRM_STATUSES.map((st, i) => {
+          const active = st === cur, done = !archived && curIdx > i;
+          return `
+            <button class="sidebar-nav-item stage-sheet-item ${active ? "active" : ""} ${done ? "is-done" : ""}"
+              ${active ? 'aria-current="step"' : ""}
+              onclick="app.setDealStageFromSheet(${i})">
+              <span class="stage-sheet-mark" aria-hidden="true">${done ? icon("check", 13) : active ? "●" : ""}</span>
+              <span class="sidebar-label">${escapeHtml(st)}</span>
+            </button>`;
+        }).join("") + `
+          <button class="sidebar-nav-item stage-sheet-item ${archived ? "active" : ""}" onclick="app.setDealStageFromSheet(-1)">
+            <span class="stage-sheet-mark" aria-hidden="true">${icon("archive", 13)}</span>
+            <span class="sidebar-label">${archived ? "В архиве" : "В архив"}</span>
+          </button>`;
+      }
+      function setDealStageFromSheet(i) {
+        const st = i < 0 ? CRM_ARCHIVED : CRM_STATUSES[i];
+        closeMobileSheet();
+        if (st && st !== state.project.crmStatus) updateProject("crmStatus", st);
       }
 
       /* Типы брифа на телефоне. Замер на 390px: лента показывала ТРИ типа из шести,
@@ -3527,6 +3558,9 @@
         }
         if (_mobileSheet === "briefTypes") {
           return `<div class="mobile-nav-sheet-list">${briefTypeListHtml()}</div>`;
+        }
+        if (_mobileSheet === "stages") {
+          return `<div class="mobile-nav-sheet-list">${dealStageListHtml()}</div>`;
         }
         return `
           <div class="mobile-nav-sheet-list">${renderNavListHtml()}</div>
@@ -7529,7 +7563,7 @@
           <div class="panel plans-page${periodAnim ? " is-period-switch" : ""}">
             <div class="section-title" style="margin-bottom:24px">
               <div><h1 class="m-0">${h1Icon("card")}Тарифный план</h1><p style="margin:4px 0 0;color:var(--muted)">Оплата через ЮKassa: карта, СБП, ЮМани</p></div>
-              <button class="btn small" onclick="app.go('profile')">Профиль</button>
+              <button class="btn small plans-to-profile" onclick="app.go('profile')">Профиль</button>
             </div>
             ${/* Витрина по центру и одной ширины с таблицей: карточки стояли
                   прижатыми влево на две трети экрана, а таблица под ними — во
@@ -14619,6 +14653,34 @@
         } finally { _histRestoring = false; }
       });
 
+      /* ─── «‹ Разделы» над заголовком раздела на телефоне (16.12) ───
+         Разделы из нижнего «Разделы» (Клиенты, КП, Договоры…) открывались без
+         пути назад на экране: шторка закрыта, внизу горит «Разделы», а вернуться к
+         списку можно было только снова нажав её — или системной «Назад», о которой
+         на iPhone не знают. Теперь над заголовком такого раздела строка «‹ Разделы»
+         (снова открывает шторку), у настроек, профиля, тарифа и поддержки — «‹ Назад»
+         (на прошлый экран). На компьютере строки нет: там меню всегда слева. */
+      const MBN_SHEET_VIEWS = ["clients","company-team","knowledge","services","catalog","packages","contracts","proposals","briefs","global-tasks","global-calendar"];
+      const BACK_VIEWS = ["settings","profile","plans","support"];
+      let _prevView = "";
+      function mobileBack(event) {
+        if (MBN_SHEET_VIEWS.includes(state.view)) { openMobileSheet("nav", event); return; }
+        const to = _prevView && _prevView !== state.view && !BACK_VIEWS.includes(_prevView) ? _prevView : "home";
+        go(to);
+      }
+      function _injectMobileBack(root) {
+        const v = state.view;
+        const sheet = MBN_SHEET_VIEWS.includes(v);
+        if (!sheet && !BACK_VIEWS.includes(v)) return;
+        // Строкой над первой карточкой страницы, а не внутри заголовка: у календаря,
+        // поддержки и «Услуг» шапки устроены по-своему, а полоса навигации должна
+        // стоять в одном месте на всех экранах.
+        if (root.querySelector(":scope > .sec-back-row")) return;
+        const label = sheet ? "Разделы" : "Назад";
+        root.insertAdjacentHTML("afterbegin",
+          `<div class="sec-back-row"><button type="button" class="sec-back" onclick="app.mobileBack(event)" aria-label="${sheet ? "Назад к разделам" : "Назад"}"><span class="sec-back-ic" aria-hidden="true">${icon("chevron", 14)}</span><span>${label}</span></button></div>`);
+      }
+
       function go(view) {
         // «Каталог» и «Пакеты» объединены в раздел «Услуги» с внутренним переключателем.
         // Старые вызовы go('catalog')/go('packages') ведут в единый раздел на нужную вкладку.
@@ -14626,6 +14688,7 @@
         // Выбрал раздел — лист закрывается сам, иначе он остался бы поверх того,
         // ради чего его открывали (та же логика, что у листа разделов каталога).
         closeMobileNavSheet();
+        if (view !== state.view) _prevView = state.view;
         state.view = view;
         // Переход между разделами меняет ровно одно поле — какой вид открыт. Полный
         // save() при этом синхронно сериализует и пишет ВСЁ состояние: в CPU-профиле
@@ -18523,7 +18586,7 @@
           // а подсвечивалась и на календаре (обход 29.09.2026) — «вы здесь»
           // показывало не туда, откуда человек пришёл.
           mbnFinances: ["global-finances"],
-          mbnMore: ["clients","company-team","knowledge","services","catalog","packages","contracts","proposals","briefs","global-tasks","global-calendar"]
+          mbnMore: MBN_SHEET_VIEWS
         };
         Object.entries(mbnViewMap).forEach(([id, views]) => {
           const el = document.getElementById(id);
@@ -18602,6 +18665,7 @@
           root.innerHTML = tierLocked(state.view)
             ? renderLockedSection(state.view)
             : (views[state.view] || renderHome)();
+          _injectMobileBack(root);
           if (!viewChanged && prevScrollY) window.scrollTo(0, prevScrollY);
           if (prevRailScroll) { const r = document.getElementById("dealRailList"); if (r) r.scrollTop = prevRailScroll; }
           /* Появление раздела (владелец 30.09.2026: «по всем страницам плавная
@@ -30180,6 +30244,10 @@
                 <button class="btn small deal-back" onclick="app.go('home')" aria-label="К проектам" title="К проектам"><span class="deal-back-ic" aria-hidden="true">${icon("chevron", 16)}</span><span class="deal-back-label">Проекты</span></button>
                 <div id="dealBarSwitcher">${renderDealSwitcherButtonHtml()}</div>
                 <div class="deal-chips">
+                ${/* Текущий этап плашкой — только на телефоне, вместо строки этапов. */""}
+                <button type="button" class="deal-stage-chip ${state.project.crmStatus === CRM_ARCHIVED ? "is-archived" : ""}" onclick="app.openMobileSheet('stages', event)" aria-label="Этап сделки: ${escapeHtml(state.project.crmStatus || CRM_STATUSES[0])}. Сменить этап">
+                  <span class="deal-stage-chip-dot" aria-hidden="true"></span>${escapeHtml(state.project.crmStatus === CRM_ARCHIVED ? "В архиве" : (state.project.crmStatus || CRM_STATUSES[0]))}<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+                </button>
                 ${state.project.client ? `<span class="badge" style="font-size:12px">${escapeHtml(state.project.client)}</span>` : ""}
                 ${/* Написать клиенту — прямо из сделки: его мессенджеры и страницы рядом с именем */""}
                 ${(() => {
@@ -37967,6 +38035,8 @@ Email: _____________________              Email: _____________________
         toggleMobileNavSheet,
         closeMobileNavSheet,
         openMobileSheet,
+        mobileBack,
+        setDealStageFromSheet,
         closeMobileSheet,
         toggleSidebarNavItemHidden,
         addCustomNavItem,

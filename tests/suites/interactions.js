@@ -3026,6 +3026,54 @@ module.exports = async function ({ browser, baseUrl, test }) {
     await dismissStaleDialog(page);
   });
 
+  // Телефон (сборка 505): у разделов из «Разделов» над карточкой строка «‹ Разделы»
+  // (снова открывает лист), у настроек — «‹ Назад»; в шапке сделки вместо строки
+  // этапов — плашка текущего этапа, этап меняется листом.
+  await test("телефон: «‹ Разделы» над разделом и этап сделки плашкой с листом", async () => {
+    await dismissStaleDialog(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.evaluate(() => window.app.go("contracts"));
+    await page.waitForTimeout(400);
+    const lbl = await page.$eval(".sec-back", (e) => e.textContent.trim());
+    assertEqual(lbl, "Разделы", "у «Договоров» над карточкой должна стоять «‹ Разделы»");
+    await page.click(".sec-back");
+    await page.waitForTimeout(400);
+    assert(await page.$(".mobile-nav-sheet"), "«‹ Разделы» должна открыть лист разделов");
+    await page.evaluate(() => window.app.closeMobileSheet());
+    await page.evaluate(() => { window.app.go("clients"); window.app.go("settings"); });
+    await page.waitForTimeout(400);
+    assertEqual(await page.$eval(".sec-back", (e) => e.textContent.trim()), "Назад", "у настроек — «‹ Назад»");
+    await page.click(".sec-back");
+    await page.waitForTimeout(400);
+    assert(/Клиенты/.test(await page.$eval(".section-title h1", (e) => e.textContent)), "«Назад» из настроек должна вернуть в «Клиентов»");
+
+    // Сделку открываем как соседние тесты — с главной на ширине компьютера,
+    // и только потом сужаем экран (иначе на главной телефона первой оказывается
+    // другая сделка, и следующий тест журнала получает чужую запись о смете).
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.evaluate(() => window.app.go("home"));
+    await page.waitForTimeout(300);
+    await page.click(".deal-card");
+    await page.waitForTimeout(500);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(300);
+    assert(!(await page.isVisible(".deal-stage-progress")), "на телефоне строки этапов быть не должно");
+    assert(await page.isVisible(".deal-stage-chip"), "на телефоне нужна плашка этапа");
+    await page.click(".deal-stage-chip");
+    await page.waitForTimeout(400);
+    const items = await page.$$(".stage-sheet-item");
+    assert(items.length >= 11, "в листе все этапы и «В архив»: " + items.length);
+    await items[3].click();
+    await page.waitForTimeout(500);
+    assert(!(await page.$(".mobile-nav-sheet")), "выбор этапа закрывает лист");
+    assert(/Согласование/.test(await page.$eval(".deal-stage-chip", (e) => e.textContent)), "плашка показывает новый этап");
+    await page.evaluate(() => window.app.updateProject("crmStatus", "КП отправлено"));
+    await page.waitForTimeout(300);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    assert(!(await page.isVisible(".sec-back")), "на компьютере строки «‹ Разделы» нет");
+    await dismissStaleDialog(page);
+  });
+
   // Вкладка «Договор» в сделке: выбор шаблона на месте, договор сразу привязан к
   // сделке и клиенту. Раньше связку выставляли двумя селектами вручную, а до тех
   // пор «Подставить из сделки» не находило данных.
