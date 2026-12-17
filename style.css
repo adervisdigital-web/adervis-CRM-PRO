@@ -13161,3 +13161,17 @@ div.deal-cal-row:hover { background: var(--panel2); border-color: var(--line); }
   .estimate-stage .stage-collapse-label { display: none; }
   .estimate-stage .stage-collapse-btn { min-width: 36px; width: 36px; padding: 0; justify-content: center; }
 }
+
+/* «Выше / ниже» у позиции сметы — только на телефоне: мышью позицию
+   перетаскивают за ручку, пальцем это не работает (17.12). */
+.line-move { display: none; }
+@media (max-width: 768px) {
+  .estimate-stage .item:not(.is-collapsed) .line-move { display: inline-flex; }
+  .line-move--up svg { transform: rotate(-90deg); }
+  .line-move--down svg { transform: rotate(90deg); }
+  .line-move:disabled { opacity: .35; cursor: default; }
+  /* С кнопками «выше / ниже» подпись «В итоге» в строку суммы не влезает и
+     уходила отдельной строкой. Сумма говорит сама за себя; у опции подпись
+     «Не входит в итог» остаётся — она меняет смысл суммы. */
+  .estimate-stage .item:not(.optional) .line-total-note { display: none; }
+}

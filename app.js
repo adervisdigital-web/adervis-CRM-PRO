@@ -9,7 +9,7 @@
          номер сборки уже есть, уже поднимается на каждый выпуск и уже проверяется
          CI (без нового CACHE_NAME правка не доедет до людей, см. .github/workflows).
          Сторож в tests/suites/assets.js держит эти два числа в согласии. */
-      const APP_BUILD = 507;
+      const APP_BUILD = 508;
       const APP_VERSION = "4." + APP_BUILD;
       /* Загрузочный экран (#boot в index.html) уходит по знаку отсюда: «сессия есть, данные
          грузятся» (не держим дольше 1,6 с, дальше свой скелетон) и «готово». Без знака он
@@ -17455,6 +17455,26 @@
         render();
       }
 
+      /* Перенос позиции на одну строку выше/ниже внутри её этапа — для телефона,
+         где перетаскивание (HTML5 drag по mousedown) пальцем не работает. */
+      function moveEstimateLine(id, dir) {
+        const line = state.selected[id], it = findItem(id);
+        if (!line || !it) return;
+        const ids = selectedIdsByStage(line.stageId || it.stage, true);
+        const i = ids.indexOf(id), j = i + (dir < 0 ? -1 : 1);
+        if (i < 0 || j < 0 || j >= ids.length) return;
+        saveHistory();
+        const order = (state.estimateOrder || []).slice();
+        selectedIds().forEach(x => { if (!order.includes(x)) order.push(x); });
+        const a = order.indexOf(id), b = order.indexOf(ids[j]);
+        [order[a], order[b]] = [order[b], order[a]];
+        state.estimateOrder = order;
+        save();
+        render();
+        const el = document.querySelector(`article.item[data-line="${CSS.escape(id)}"]`);
+        if (el) el.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      }
+
       function downloadJson(filename, data) {
         const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json;charset=utf-8" });
         const url = URL.createObjectURL(blob);
@@ -24867,6 +24887,14 @@
                         видны всегда. «В опции» — минус (убрать из итога), у опции —
                         плюс (вернуть в итог). */""}
                   <div class="line-quick no-print">
+                    ${(() => {
+                      /* «Выше / ниже» — только на телефоне (CSS): пальцем позицию
+                         не перетащить. Крайние в этапе кнопки выключены. */
+                      const sib = selectedIdsByStage(stageId, true), pos = sib.indexOf(id);
+                      if (sib.length < 2) return "";
+                      return `<button type="button" class="catalog-action-btn line-move line-move--up" onclick="app.moveEstimateLine('${id}',-1)" title="Выше" aria-label="Переместить позицию выше"${pos <= 0 ? " disabled" : ""}>${icon("chevron", 13)}</button>
+                    <button type="button" class="catalog-action-btn line-move line-move--down" onclick="app.moveEstimateLine('${id}',1)" title="Ниже" aria-label="Переместить позицию ниже"${pos >= sib.length - 1 ? " disabled" : ""}>${icon("chevron", 13)}</button>`;
+                    })()}
                     <button type="button" class="catalog-action-btn" onclick="app.toggleOptional('${id}')" title="${line.optional ? "Вернуть в итог" : "В опции (не входит в итог)"}" aria-label="${line.optional ? "Вернуть позицию в итог" : "Перенести позицию в опции"}">${icon(line.optional ? "plus" : "minus", 13)}</button>
                     <button type="button" class="catalog-action-btn" onclick="app.duplicateEstimateLine('${id}')" title="Дублировать позицию" aria-label="Дублировать позицию">${icon("copy", 13)}</button>
                     <button type="button" class="catalog-action-btn danger" onclick="app.removeEstimateLine('${id}')" title="Удалить позицию" aria-label="Удалить позицию">${icon("trash", 13)}</button>
@@ -37575,6 +37603,7 @@ Email: _____________________              Email: _____________________
         setGFinSubTab,
         setGFinRange,
         removeEstimateLine,
+        moveEstimateLine,
         setCalcFoldOpen,
         setCatalogView,
         setClientsSeg,

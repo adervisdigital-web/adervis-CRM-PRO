@@ -1483,28 +1483,30 @@ module.exports = async function ({ browser, baseUrl, test, shotDir }) {
       const res = await page.evaluate(() => {
         const item = document.querySelector(".estimate-stage article.item:not(.is-collapsed)");
         if (!item) return null;
-        // С 30.09.2026 действия — значками в строке суммы (.line-quick).
+        // С 30.09.2026 действия — значками в строке суммы (.line-quick);
+        // с 17.12.2026 на телефоне среди них «выше / ниже», а «В итоге» скрыто.
         const bar = item.querySelector(".line-quick");
         const note = item.querySelector(".line-total-note");
         const price = item.querySelector(".price-editor .price");
-        if (!bar || !note || !price) return { нет: true };
-        // Прозрачность наследуется — считаем по всей цепочке предков.
+        const up = item.querySelector(".line-move--up");
+        if (!bar || !note || !price || !up) return { нет: true };
         let op = 1;
         for (let e = bar; e && e !== document.body; e = e.parentElement) op *= parseFloat(getComputedStyle(e).opacity || "1");
-        const n = note.getBoundingClientRect(), p = price.getBoundingClientRect();
+        const b = bar.getBoundingClientRect(), p = price.getBoundingClientRect();
         return {
           прозрачность: +op.toFixed(2),
-          высотаПолосы: Math.round(bar.getBoundingClientRect().height),
-          подписьИСуммаНаОднойСтроке: Math.min(n.bottom, p.bottom) - Math.max(n.top, p.top) > 1,
-          подписьЛевее: n.left < p.left,
+          высотаПолосы: Math.round(b.height),
+          действияИСуммаНаОднойСтроке: Math.min(b.bottom, p.bottom) - Math.max(b.top, p.top) > 1,
+          подписьСкрыта: getComputedStyle(note).display === "none",
+          стрелкаВидна: getComputedStyle(up).display !== "none",
         };
       });
-      assert(res && !res.нет, "не нашлась строка сметы, её полоса действий или сумма");
+      assert(res && !res.нет, "не нашлась строка сметы, её действия, «выше» или сумма");
       assert(res.прозрачность > 0.9,
         `полоса действий прозрачна (${res.прозрачность}) — на телефоне она невидима, но занимает ${res.высотаПолосы}px и ловит нажатия`);
-      assert(res.подписьИСуммаНаОднойСтроке,
-        "подпись «В итоге» и сумма снова на разных строках — одно значение, разорванное надвое");
-      assert(res.подписьЛевее, "подпись оказалась правее суммы");
+      assert(res.действияИСуммаНаОднойСтроке, "действия и сумма раскрытой позиции разъехались по строкам");
+      assert(res.подписьСкрыта, "«В итоге» снова на телефоне — с кнопками «выше / ниже» строка суммы переносится");
+      assert(res.стрелкаВидна, "у раскрытой позиции на телефоне нет кнопки «выше»");
     } finally {
       await context.close();
     }
