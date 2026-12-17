@@ -9,7 +9,7 @@
          номер сборки уже есть, уже поднимается на каждый выпуск и уже проверяется
          CI (без нового CACHE_NAME правка не доедет до людей, см. .github/workflows).
          Сторож в tests/suites/assets.js держит эти два числа в согласии. */
-      const APP_BUILD = 508;
+      const APP_BUILD = 509;
       const APP_VERSION = "4." + APP_BUILD;
       /* Загрузочный экран (#boot в index.html) уходит по знаку отсюда: «сессия есть, данные
          грузятся» (не держим дольше 1,6 с, дальше свой скелетон) и «готово». Без знака он
@@ -18590,7 +18590,7 @@
         });
 
         // Update mobile bottom nav active states
-        // Группировка по смыслу: mbnDeal («Смета») — вью ВНУТРИ одной сделки, mbnHome —
+        // Группировка по смыслу: mbnDeal («Сделка», до 509 «Смета») — вью ВНУТРИ одной сделки, mbnHome —
         // общие по агентству. «crm» (доска-воронка всех сделок) была в mbnDeal — подсветка
         // висела на «Смете», хотя нажатие на неё увело бы на другой экран (go('deal')).
         // Разделы, которые открываются листом «Разделы», подсвечивают ЕГО, а не
@@ -27733,7 +27733,10 @@
                           зелёным, хотя клиент оплатил половину, а подписка куплена.
                           Это тот же дефект, что уже чинили у плана: отсутствие
                           данных подавалось как отличный результат. */""}
-                    ${f.profitFact !== f.profit ? (() => {
+                    ${/* 509: строка «факт» — только когда что-то реально выплачено. Пока нет,
+                          она писала «факт 153 500 ₽ · 100%» больше плана при оплаченной половине —
+                          ту же путаницу уже убрали в итогах сметы (там строка тоже скрыта). */""}
+                    ${f.profitFact !== f.profit && numberValue(f.totalExpensesPaid, 0) > 0 ? (() => {
                       const factKnown = numberValue(f.totalExpensesPaid, 0) > 0;
                       const factHint = "Расходы начислены, но ещё не выплачены, поэтому фактическая прибыль пока равна всей сумме сметы. Отмечайте расходы оплаченными, чтобы видеть настоящий факт.";
                       return `<div style="margin-top:4px">факт: ${money(f.profitFact)} <span class="margin-badge ${marginBadgeClass(f.revenue, f.marginFact, factKnown)}" title="${escapeHtml(marginBadgeTitle(f.revenue, f.marginFact, factKnown, factHint))}">${Math.round(f.marginFact)}%</span></div>`;
@@ -27745,12 +27748,15 @@
               ${/* Состав себестоимости — чипами, а не строкой текста: ниже теми же
                     чипами показаны категории расходов, и это одна и та же мысль
                     «из чего сложилась сумма». */""}
-              ${(f.lineCosts || f.teamPayouts) ? `
+              ${/* 509: только ненулевые источники и только когда их хотя бы два. Один источник —
+                    это то же число, что в карточке «Расходы» над строкой (повтор), а «Команда: 0 ₽»
+                    и «Расходы: 0 ₽» рядом ничего не сообщали. */""}
+              ${[f.lineCosts, f.teamPayouts, f.expenses].filter(v => numberValue(v, 0) > 0).length >= 2 ? `
               <div class="fin-chips">
                 <span class="fin-chips-label">Себестоимость</span>
-                <span class="fin-category-badge">Смета: <strong>${money(f.lineCosts)}</strong></span>
-                <span class="fin-category-badge">Команда: <strong>${money(f.teamPayouts)}</strong>${f.teamPayoutsPaid ? ` <span class="u-meta">выплачено ${money(f.teamPayoutsPaid)}</span>` : ""}</span>
-                <span class="fin-category-badge">Расходы: <strong>${money(f.expenses)}</strong>${f.expensesPaid ? ` <span class="u-meta">оплачено ${money(f.expensesPaid)}</span>` : ""}</span>
+                ${f.lineCosts > 0 ? `<span class="fin-category-badge">Смета: <strong>${money(f.lineCosts)}</strong></span>` : ""}
+                ${f.teamPayouts > 0 ? `<span class="fin-category-badge">Команда: <strong>${money(f.teamPayouts)}</strong>${f.teamPayoutsPaid ? ` <span class="u-meta">выплачено ${money(f.teamPayoutsPaid)}</span>` : ""}</span>` : ""}
+                ${f.expenses > 0 ? `<span class="fin-category-badge">Расходы: <strong>${money(f.expenses)}</strong>${f.expensesPaid ? ` <span class="u-meta">оплачено ${money(f.expensesPaid)}</span>` : ""}</span>` : ""}
               </div>` : ""}
 
               ${/* Две кнопки одного строя со всеми остальными в продукте: тинт,

@@ -7814,7 +7814,7 @@ module.exports = async function ({ browser, baseUrl, test }) {
           карточек: карточки.length,
           капсом: h3.filter((h) => getComputedStyle(h).textTransform === "uppercase").length,
           метки: [...document.querySelectorAll(".fin-tag")].map((x) => x.textContent.trim()),
-          чипы: document.querySelectorAll(".fin-chips .fin-category-badge").length,
+          чипы: [...document.querySelectorAll(".fin-chips .fin-category-badge")].map((x) => x.textContent.replace(/\s+/g, " ").trim()),
           кнопки: [...document.querySelectorAll(".fin-quick-btn")].map((x) => ({
             текст: x.textContent.replace(/\s+/g, " ").trim(),
             фон: getComputedStyle(x).backgroundColor,
@@ -7829,7 +7829,10 @@ module.exports = async function ({ browser, baseUrl, test }) {
       assertEqual(блок.капсом, 5, "подписи карточек разного строя — капсом только " + блок.капсом + " из 5");
       assert(блок.метки.length >= 2 && блок.метки.every((x) => x === "план"),
         "слово «план» не вынесено меткой: " + JSON.stringify(блок.метки));
-      assert(блок.чипы >= 3, "состав себестоимости не чипами: " + блок.чипы);
+      /* 509: чипы состава — только ненулевые и только когда источников хотя бы два
+         (один источник повторял число карточки «Расходы»). */
+      assert(блок.чипы.length === 0 || блок.чипы.length >= 2, "состав себестоимости одним чипом — повтор карточки: " + JSON.stringify(блок.чипы));
+      assert(блок.чипы.every((x) => !/:\s*0\s*₽/.test(x)), "в составе себестоимости нулевой чип: " + JSON.stringify(блок.чипы));
       assert(!блок.кнопкаВКарточке, "внутри карточки снова стоит кнопка — ей там не место");
       assertEqual(блок.кнопки.length, 2, "кнопок добавления не две");
       for (const b of блок.кнопки) {

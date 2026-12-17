@@ -1440,6 +1440,33 @@ module.exports = async function ({ browser, baseUrl, test, shotDir }) {
     }
   });
 
+  await test("финансы сделки на телефоне: внизу «Сделка», нет «факта» без выплат и нулевых чипов", async () => {
+    /* 17.12.2026, сборка 509. На «Финансах» сделки в нижнем меню горела «Смета» рядом с
+       общими «Финансами» — непонятно, где ты: кнопка открывает сделку на любой её
+       вкладке, поэтому она «Сделка». В карточке прибыли стояло «факт: 153 500 ₽ · 100%»
+       больше плана при оплаченной половине (ничего не выплачено — факт равен всей
+       смете); в итогах сметы эту строку уже убрали. Чипы «Команда: 0 ₽ / Расходы: 0 ₽»
+       повторяли карточку «Расходы». */
+    const { context, page } = await bootLocal(browser, baseUrl, { width: 390, height: 844, touch: true, seedDemo: true });
+    try {
+      await page.evaluate(() => { window.app.go("deal"); window.app.setDealView("finance"); });
+      await page.waitForTimeout(2500);
+      const r = await page.evaluate(() => {
+        const nav = document.getElementById("mbnDeal");
+        const profit = [...document.querySelectorAll(".fin-card")].find((c) => /Прибыль/.test(c.textContent));
+        return {
+          nav: nav ? nav.textContent.replace(/\s+/g, " ").trim() : null,
+          navActive: nav ? nav.classList.contains("active") : null,
+          fact: profit ? /факт:/.test(profit.textContent) : null,
+          chips: [...document.querySelectorAll(".fin-chips .fin-category-badge")].map((x) => x.textContent.replace(/\s+/g, " ").trim()),
+        };
+      });
+      assertEqual(r.nav, "Сделка", "в нижнем меню не «Сделка»: " + r.nav);
+      assert(r.fact === false, "у прибыли «факт» без единой выплаты");
+      assert(r.chips.every((x) => !/:\s*0\s*₽/.test(x)), "нулевой чип себестоимости: " + JSON.stringify(r.chips));
+    } finally { await context.close(); }
+  });
+
   await test("строка сметы на телефоне: действия видны, а не висят пустой полосой", async () => {
     /* Полоса действий строки («В опции», дублировать, удалить) показывалась только
        по наведению — а на телефоне наведения НЕТ. В итоге она занимала 53px высоты
