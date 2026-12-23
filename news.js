@@ -9,6 +9,9 @@
 
   const app = () => window.app || {};
   const NEWS = [
+    { id: "stock-crm3-2026-12", date: "2026-12-23", text: "Стоки Envato для монтажа: +3 дня к тарифу по коду CRM3",
+      label: "Открыть Adervis Stock",
+      open: () => window.open("https://stock.adervis.ru/?from=crm&promo=CRM3", "_blank", "noopener") },
     { id: "crm-domain-2026-10", date: "2026-10-27", text: "CRM переехала на crm.adervis.ru, старые ссылки тоже работают" },
     { id: "timing-2026-10", date: "2026-10-23", text: "Новое в смете: тайминг съёмки по минутам, клиенту уходит ссылкой",
       label: "Открыть тайминг в сделке",
