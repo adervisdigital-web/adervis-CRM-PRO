@@ -9,7 +9,7 @@
          номер сборки уже есть, уже поднимается на каждый выпуск и уже проверяется
          CI (без нового CACHE_NAME правка не доедет до людей, см. .github/workflows).
          Сторож в tests/suites/assets.js держит эти два числа в согласии. */
-      const APP_BUILD = 511;
+      const APP_BUILD = 512;
       const APP_VERSION = "4." + APP_BUILD;
       /* Загрузочный экран (#boot в index.html) уходит по знаку отсюда: «сессия есть, данные
          грузятся» (не держим дольше 1,6 с, дальше свой скелетон) и «готово». Без знака он
@@ -2532,7 +2532,7 @@
         return (state.company && state.company.currency) || "₽";
       }
 
-      const SYNC_SKIP_KEYS = new Set(["view","adminModal","clientModal","taskModal","taskModalSource","financeModal","editTransactionModal","wizard","wizardModal","dealModal","dealSwitcherOpen","packageEditModal","crmSelectMode","gFinSelectMode","gFinSelected","gFinNoMethodOnly","catalogCostPanelOpen","taskDetailsOpen","lineCommentsOpen","catalogEditId","helpModal","howtoVideo","docsModal","docsTab","catalogGroupsConfigOpen","pkgCatsConfigOpen","catalogNavOpen","notifPopupOpen","summaryOpen","briefEditorType","proposalModal","kbCatsModal","finTrashModal","teamModal"]);
+      const SYNC_SKIP_KEYS = new Set(["view","adminModal","clientModal","clientMsg","taskModal","taskModalSource","financeModal","editTransactionModal","wizard","wizardModal","dealModal","dealSwitcherOpen","packageEditModal","crmSelectMode","gFinSelectMode","gFinSelected","gFinNoMethodOnly","catalogCostPanelOpen","taskDetailsOpen","lineCommentsOpen","catalogEditId","helpModal","howtoVideo","docsModal","docsTab","catalogGroupsConfigOpen","pkgCatsConfigOpen","catalogNavOpen","notifPopupOpen","summaryOpen","briefEditorType","proposalModal","kbCatsModal","finTrashModal","teamModal"]);
 
       // Кладёт облачное состояние в state. Отдельно от _loadCloudState, потому что
       // вызывается ещё и из разрешения конфликта.
@@ -4805,46 +4805,140 @@
         } catch(e) { console.warn("Avatar sync:", e); }
       }
 
-      /* ─── GLOBAL SEARCH ─── */
+      /* ─── GLOBAL SEARCH ───
+         Сборка 512: до первой буквы окно показывало шесть серых плашек с названиями
+         разделов, на которые нельзя нажать. Теперь тут последние открытые сделки и
+         быстрые действия, а по словам находятся и разделы с командами («долг»,
+         «расход», «тема»). Стрелки и Enter ведут без мыши. */
+      const SEARCH_CMDS = [
+        { ic: "plus",     name: "Новая сделка", sub: "клиент и смета", keys: "создать проект заказ заявка", run: "app.openWizardModal()" },
+        { ic: "person",   name: "Новый клиент", sub: "контакты", keys: "создать добавить заказчик", run: "app.go('clients');app.openClientModal('')" },
+        { ic: "check",    name: "Новая задача", sub: "со сроком", keys: "создать добавить дело напомнить", run: "app.go('global-tasks');app.createGlobalTask()" },
+        { ic: "wallet",   name: "Записать поступление", sub: "оплата от клиента", keys: "деньги приход платёж аванс доход", run: "app.openFinanceModal('payment')" },
+        { ic: "card",     name: "Записать расход", sub: "аренда, подряд", keys: "деньги трата потратил", run: "app.openFinanceModal('expense')" },
+        { ic: "coins",    name: "Кто должен", sub: "Финансы", keys: "долг долги должники оплата напомнить задолженность", run: "app.setGFinSubTab('receivables');app.go('global-finances')", nav: 1 },
+        { ic: "team",     name: "Занятость по дням", sub: "Команда", keys: "команда график смены кто свободен", run: "app.setTeamView('days');app.go('company-team')", nav: 1 },
+        { ic: "palette",  name: "Сменить тему", sub: "светлая, тёмная", keys: "тема темная светлая ночь день", run: "app.toggleTheme()", nav: 1 },
+        { ic: "grid",     name: "Проекты", sub: "раздел", keys: "сделки главная воронка", run: "app.go('home')", nav: 1 },
+        { ic: "catalog",  name: "Услуги", sub: "раздел", keys: "каталог прайс цены", run: "app.go('services')", nav: 1 },
+        { ic: "catalog",  name: "Пакеты", sub: "раздел", keys: "наборы готовые решения", run: "app.go('packages')", nav: 1 },
+        { ic: "person",   name: "Клиенты", sub: "раздел", keys: "заказчики контакты база", run: "app.go('clients')", nav: 1 },
+        { ic: "doc",      name: "Все КП", sub: "раздел", keys: "предложения коммерческое ссылка", run: "app.go('proposals')", nav: 1 },
+        { ic: "clipboard", name: "Онлайн-брифы", sub: "раздел", keys: "анкета заявки форма", run: "app.go('briefs')", nav: 1 },
+        { ic: "team",     name: "Команда", sub: "раздел", keys: "люди сотрудники подрядчики", run: "app.go('company-team')", nav: 1 },
+        { ic: "wallet",   name: "Финансы", sub: "раздел", keys: "деньги прибыль аналитика отчёт транзакции", run: "app.go('global-finances')", nav: 1 },
+        { ic: "calendar", name: "Календарь", sub: "раздел", keys: "даты дедлайны съёмки", run: "app.go('global-calendar')", nav: 1 },
+        { ic: "tasks",    name: "Задачи", sub: "раздел", keys: "дела список доска", run: "app.go('global-tasks')", nav: 1 },
+        { ic: "contract", name: "Договоры", sub: "раздел", keys: "документы подпись акт", run: "app.go('contracts')", nav: 1 },
+        { ic: "book",     name: "База знаний", sub: "раздел", keys: "инструкции заметки", run: "app.go('knowledge')", nav: 1 },
+        { ic: "gear",     name: "Настройки студии", sub: "Настройки", keys: "реквизиты логотип профиль компания", run: "app.go('settings');app._setSettingsTab('company')", nav: 1 },
+        { ic: "card",     name: "Оплата в КП", sub: "Настройки", keys: "реквизиты ссылка на оплату юкасса способ оплаты", run: "app.go('settings');app._setSettingsTab('kp')", nav: 1 },
+        { ic: "clock",    name: "История и удалённое", sub: "Настройки", keys: "вернуть восстановить корзина журнал", run: "app.go('settings');app._setSettingsTab('history')", nav: 1 },
+        { ic: "info",     name: "Поддержка", sub: "раздел", keys: "помощь вопрос написать", run: "app.go('support')", nav: 1 },
+      ];
+      // Последние открытые сделки помнит устройство: у каждого в студии они свои.
+      const RECENT_DEALS_KEY = "adervis_recent_deals";
+      function _recentDealIds() { try { return JSON.parse(localStorage.getItem(RECENT_DEALS_KEY) || "[]").filter(x => typeof x === "string"); } catch (e) { return []; } }
+      function _rememberDeal(id) {
+        if (!id) return;
+        try { localStorage.setItem(RECENT_DEALS_KEY, JSON.stringify([id, ..._recentDealIds().filter(x => x !== id)].slice(0, 12))); } catch (e) { /* недавнее не критично */ }
+      }
+      let _searchAt = 0, _searchBack = null;
       function openSearch() {
         const m = document.getElementById("searchModal");
-        if (m) { m.style.display = "flex"; setTimeout(() => { const i = document.getElementById("searchInput"); if(i){i.value=""; i.placeholder = window.matchMedia("(max-width: 768px)").matches ? "Сделки, клиенты, задачи…" : "Поиск по сделкам, клиентам, задачам..."; i.focus();} runSearch(""); }, 10); }
+        if (!m) return;
+        if (m.style.display !== "flex") _searchBack = document.activeElement;
+        m.style.display = "flex";
+        setTimeout(() => {
+          const i = document.getElementById("searchInput");
+          if (i) {
+            i.value = "";
+            i.placeholder = window.matchMedia("(max-width: 768px)").matches ? "Сделки, клиенты, задачи…" : "Сделка, клиент, задача, раздел или действие";
+            i.focus();
+          }
+          _execSearch("");
+        }, 10);
       }
       function closeSearch() {
         const m = document.getElementById("searchModal");
-        if (m) m.style.display = "none";
+        if (!m || m.style.display === "none") return;
+        m.style.display = "none";
+        // Фокус возвращаем туда, откуда поиск открыли, если это место ещё на странице.
+        if (_searchBack && _searchBack.isConnected && _searchBack !== document.body && document.activeElement && m.contains(document.activeElement)) { try { _searchBack.focus({ preventScroll: true }); } catch (e) { /* не фокусируется */ } }
+        _searchBack = null;
       }
       function runSearch(q) {
         clearTimeout(runSearch._t);
         runSearch._t = setTimeout(() => _execSearch(q), 150);
       }
+      function _searchMove(step, to) {
+        const rows = [...document.querySelectorAll("#searchResults .search-result")];
+        const input = document.getElementById("searchInput");
+        if (!rows.length) { if (input) input.removeAttribute("aria-activedescendant"); return; }
+        _searchAt = to != null ? to : (_searchAt + step + rows.length) % rows.length;
+        rows.forEach((r, i) => { r.classList.toggle("is-active", i === _searchAt); r.setAttribute("aria-selected", i === _searchAt ? "true" : "false"); r.id = "searchOpt" + i; });
+        if (input) input.setAttribute("aria-activedescendant", "searchOpt" + _searchAt);
+        if (to == null) rows[_searchAt].scrollIntoView({ block: "nearest" });
+      }
+      function searchKey(e) {
+        if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); _searchMove(e.key === "ArrowDown" ? 1 : -1); return; }
+        if (e.key !== "Enter" || e.isComposing) return;
+        e.preventDefault();
+        // Набрали и сразу Enter: выдача ещё от прошлой буквы, поэтому сначала досчитать.
+        clearTimeout(runSearch._t);
+        if (e.target.value.toLowerCase().trim() !== _searchDone) _execSearch(e.target.value);
+        const row = document.querySelectorAll("#searchResults .search-result")[_searchAt];
+        if (row) row.click();
+      }
+      let _searchDone = "";
+      const _searchRow = (r, hl) => `
+              <div class="search-result" role="option" aria-selected="false" onclick="${r.action}">
+                <span class="search-result-icon is-${r.type}" aria-hidden="true">${icon(r.icon, 15)}</span>
+                <span class="search-result-body"><span class="search-result-name">${hl ? hl(r.name) : escapeHtml(r.name)}</span>${r.sub ? `<span class="search-result-sub">${hl ? hl(r.sub) : escapeHtml(r.sub)}</span>` : ""}</span>
+                ${r.side ? `<span class="search-result-side">${escapeHtml(r.side)}</span>` : ""}
+              </div>`;
+      const _searchDeal = (p) => ({
+        type: "deal", icon: "film", name: p.name || "Без названия",
+        sub: [p.client, p.crmStatus || "Лид"].filter(Boolean).join(" · "), side: numberValue(p.total, 0) > 0 ? money(p.total) : "",
+        action: `app.closeSearch();app.openDeal('${String(p.id).replace(/'/g, "")}')`,
+      });
+      const _searchCmd = (x) => ({ type: x.nav ? "nav" : "cmd", icon: x.ic, name: x.name, side: x.sub, action: `app.closeSearch();${x.run}` });
 
       function _execSearch(q) {
         const el = document.getElementById("searchResults");
         if (!el) return;
         q = (q || "").toLowerCase().trim();
         if (!q) {
-          el.innerHTML = `
-            <div style="padding:20px 16px 8px">
-              <div style="display:flex;flex-wrap:wrap;gap:6px">
-                ${["Сделки","Клиенты","Услуги","Пакеты","Задачи","База знаний"].map(h=>`<span style="font-size:12px;background:var(--panel2);border:1px solid var(--line);border-radius:99px;padding:3px 10px;color:var(--muted)">${h}</span>`).join("")}
-              </div>
-              <div style="font-size:12px;color:var(--hint);margin-top:12px;padding:0 2px">Поиск по сделкам, клиентам, каталогу услуг, пакетам, задачам и базе знаний. Пакеты ищутся и по составу, например «дрон» или «субтитры».</div>
-            </div>`;
+          const all = state.savedProjects || [];
+          const ids = _recentDealIds().filter(id => id !== state.activeProjectId || state.view !== "deal");
+          const recent = ids.map(id => all.find(p => p.id === id)).filter(Boolean);
+          const list = (recent.length ? recent : all.slice().sort((x, y) => String(y.updatedAt || "").localeCompare(String(x.updatedAt || "")))).slice(0, 5);
+          el.innerHTML = (list.length ? `<div class="search-section" role="presentation">${recent.length ? "Вы недавно открывали" : "Последние сделки"}</div>` + list.map(p => _searchRow(_searchDeal(p))).join("") : "")
+            + `<div class="search-section" role="presentation">Быстрые действия</div>` + SEARCH_CMDS.filter(x => !x.nav || /Кто должен|Занятость/.test(x.name)).map(x => _searchRow(_searchCmd(x))).join("");
+          _searchDone = ""; _searchMove(0, 0);
           return;
         }
-        const safe = q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        _searchDone = q;
         const hl = t => highlightText(t, q);
         const results = [];
         (state.savedProjects || []).forEach(p => {
           if ((p.name||"").toLowerCase().includes(q) || (p.client||"").toLowerCase().includes(q)) {
-      results.push({ type: "deal", icon: "", color: "rgb(var(--primary-rgb) / .15)", name: p.name || "Без названия", sub: `${p.client||""} · ${money(p.total||0)} · ${p.crmStatus||"Лид"}`, action: `app.openDeal('${p.id}');app.closeSearch()` });
+            results.push(_searchDeal(p));
           }
         });
         (state.clients || []).forEach(c => {
-          if ((c.name||"").toLowerCase().includes(q) || (c.company||"").toLowerCase().includes(q) || (c.phone||"").includes(q)) {
-      results.push({ type: "client", icon: "", color: "rgba(37,99,235,.15)", name: c.name || "Клиент", sub: `${c.company||""} · ${c.phone||""}`, action: `app.go('clients');app.closeSearch()` });
+          // Телефон ищут и как «8 912…», и как «+7 (912)…»: сравниваем цифры без кода страны.
+          const dq = q.replace(/\D/g, ""), dp = String(c.phone || "").replace(/\D/g, "");
+          const byPhone = dq.length >= 4 && dp.includes(dq.replace(/^[78](?=\d{3})/, ""));
+          if (byPhone || [c.name, c.company, c.contactPerson, c.email, socialSearchText(c)].some(x => String(x || "").toLowerCase().includes(q))) {
+            const n = (state.savedProjects || []).filter(p => p.clientId === c.id).length;
+            results.push({ type: "client", icon: "person", name: c.name || "Клиент", sub: [c.contactPerson, c.phone].filter(Boolean).join(" · "), side: n ? `${n} ${plural(n, "сделка", "сделки", "сделок")}` : "", action: `app.closeSearch();app.openClientDetail('${String(c.id).replace(/'/g, "")}')` });
           }
+        });
+        SEARCH_CMDS.forEach(x => {
+          const hay = (x.name + " " + x.keys).toLowerCase();
+          // Слово команды ищем с начала: «ата» не должна находить «оплата».
+          if (q.length >= 2 && q.split(/\s+/).every(w => (" " + hay).includes(" " + w))) results.push(_searchCmd(x));
         });
         // Задачи по ВСЕМ сделкам (не только активной) — та же агрегация, что и на
         // странице «Задачи», иначе поиск находил только задачи текущего открытого проекта.
@@ -4854,12 +4948,12 @@
             const action = row.kind === "global"
               ? `app.go('global-tasks');app.setGlobalTaskFilter('project','personal');app.closeSearch()`
               : `app.loadSavedProject('${row.projectId}');app.setDealView('tasks');app.closeSearch()`;
-      results.push({ type: "task", icon: "", color: "rgba(8,145,178,.15)", name: t.title, sub: `${t.status||""}${row.projectName ? " · " + row.projectName : ""}`, action });
+            results.push({ type: "task", icon: "check", name: t.title, sub: [t.status, row.projectName].filter(Boolean).join(" · "), side: t.deadline ? _startWhen(t.deadline) : "", action });
           }
         });
         (state.knowledgeDocs || []).forEach(d => {
           if ((d.title||"").toLowerCase().includes(q) || (d.content||"").toLowerCase().includes(q)) {
-      results.push({ type: "kb", icon: "", color: "rgba(22,163,74,.15)", name: d.title || "Документ", sub: kbCats()[d.cat] || "Без тематики", action: `app.go('knowledge');app.kbOpen('${d.id}');app.closeSearch()` });
+            results.push({ type: "kb", icon: "book", name: d.title || "Документ", sub: kbCats()[d.cat] || "Без тематики", action: `app.go('knowledge');app.kbOpen('${d.id}');app.closeSearch()` });
           }
         });
 
@@ -4874,9 +4968,10 @@
           if (!hay.includes(q)) return;
           results.push({
             type: "item",
-            icon: "", color: "rgba(234,88,12,.15)",
+            icon: "catalog",
             name: itemData.name,
-            sub: `${itemData.section || ""} · ${money(getCatalogPrice(itemData))}${itemData.unit ? " / " + itemData.unit : ""}`,
+            sub: itemData.section || "",
+            side: `${money(getCatalogPrice(itemData))}${itemData.unit ? " / " + itemData.unit : ""}`,
             action: `app.go('catalog');app.setSearch('${jsAttrString(itemData.name)}');app.closeSearch()`,
           });
         });
@@ -4885,18 +4980,21 @@
           if (!packageMatchesQuery(pkg, q)) return;
           results.push({
             type: "package",
-            icon: "", color: "rgb(var(--primary-rgb) / .12)",
+            icon: "grid",
             name: pkg.name,
-            sub: `${(pkgCatMetaAll()[pkg.cat] || {}).label || "Пакет"} · ${money(packagePrice(pkg))}`,
+            sub: (pkgCatMetaAll()[pkg.cat] || {}).label || "Пакет",
+            side: money(packagePrice(pkg)),
             action: `app.go('packages');app.setPkgSearch('${jsAttrString(pkg.name)}');app.closeSearch()`,
           });
         });
         if (!results.length) {
           el.innerHTML = `
-            <div style="padding:32px 20px;text-align:center">
-              <div style="color:var(--text);font-size:13px;font-weight:600;margin-bottom:4px">Ничего не найдено</div>
-              <div style="color:var(--muted);font-size:12px">Нет результатов по «${escapeHtml(q)}»</div>
+            <div class="search-none">
+              <b>Ничего не найдено</b>
+              <span>По запросу «${escapeHtml(q)}» нет сделок, клиентов и услуг</span>
+              <button type="button" class="btn small" onclick="app.closeSearch();app.openWizardModal()">${icon("plus", 13)} Новая сделка</button>
             </div>`;
+          _searchMove(0, 0);
           return;
         }
         // Сортировка: точное совпадение выше, потом по длине
@@ -4915,6 +5013,8 @@
         const groups = [
           { key: "deal",    label: "Сделки"  },
           { key: "client",  label: "Клиенты" },
+          { key: "cmd",     label: "Действия" },
+          { key: "nav",     label: "Перейти" },
           { key: "package", label: "Пакеты" },
           { key: "item",    label: "Услуги каталога" },
           { key: "task",    label: "Задачи"  },
@@ -4925,14 +5025,11 @@
           const items = all.slice(0, 5);
           if (!items.length) return "";
           const more = all.length - 5;
-          return `<div class="search-section">${g.label}${all.length > 5 ? ` <span style="font-weight:400;opacity:.6">(${all.length})</span>` : ""}</div>` +
-            items.map(r => `
-              <div class="search-result" onclick="${r.action}">
-                <div class="search-result-icon" style="background:${r.color}">${r.icon}</div>
-                <div><div class="search-result-name">${hl(r.name)}</div><div class="search-result-sub">${hl(r.sub)}</div></div>
-              </div>`).join("") +
-            (more > 0 ? `<div style="padding:6px 16px 8px;font-size:12px;color:var(--muted)">и ещё ${more} результатов</div>` : "");
+          return `<div class="search-section" role="presentation">${g.label}${all.length > 5 ? ` <span style="font-weight:400;opacity:.6">(${all.length})</span>` : ""}</div>` +
+            items.map(r => _searchRow(r, hl)).join("") +
+            (more > 0 ? `<div class="search-more">и ещё ${more}, уточните запрос</div>` : "");
         }).join("");
+        _searchMove(0, 0);
       }
 
       /* ─── DUPLICATE DEAL ─── */
@@ -4946,6 +5043,7 @@
         copy.crmStatus = "Лид";
         copy.createdAt = new Date().toISOString();
         copy.updatedAt = copy.createdAt;
+        _clearDealMarks(copy);
         copy.paid = 0; copy.debt = copy.total || 0; copy.expensesTotal = 0; copy.profit = copy.total || 0;
         copy.portalId = "";
         copy.activity = [];
@@ -9673,6 +9771,7 @@
           adminModal: null,
           clientModal: null,
           teamModal: null,
+          clientMsg: null,
           taskModal: null,
           dealModal: null,
           upsell: null,
@@ -9771,6 +9870,7 @@
           // список — он плотнее и отвечает на вопрос «что горит», а доска нужна,
           // когда смотрят на распределение работы.
           globalTaskView: "list",
+          teamView: "cards",
           payments: [],
           expenses: [],
           team: [],
@@ -10130,6 +10230,7 @@
           recentlyAdded: "",
           clientModal: null,
           teamModal: null,
+          clientMsg: null,
           taskModal: null,
           dealModal: null,
           upsell: null,
@@ -12024,6 +12125,7 @@
         if (state.activeProjectId) {
           const existing = state.savedProjects.find(p => p.id === state.activeProjectId);
           if (existing) {
+            if ((existing.crmStatus || "Лид") !== (state.project.crmStatus || "Лид")) existing.stageAt = now;
             Object.assign(existing, {
               name: state.project.name || "Проект",
               client: state.project.client || "",
@@ -12164,6 +12266,7 @@
       function loadSavedProject(id) {
         const saved = state.savedProjects.find(project => project.id === id);
         if (!saved) return;
+        _rememberDeal(saved.id);
         if (saved.id === state.activeProjectId) {
           // Проект и так активен — просто открыть его вид сделки, не пересчитывая
           // остальное состояние. Без этого клик по уже открытой сделке ничего не делал.
@@ -12203,6 +12306,7 @@
         copy.name = `${saved.name || "Проект"} (копия)`;
         copy.createdAt = new Date().toISOString();
         copy.updatedAt = copy.createdAt;
+        _clearDealMarks(copy);
         // Копия НЕ должна ссылаться на Google-событие оригинала — иначе первое же
         // изменение дедлайна/названия копии (через _autoSyncProjectDeadlineToGoogle)
         // тихо перезапишет событие ОРИГИНАЛА, т.к. googleEventIds указывает на тот
@@ -12245,6 +12349,7 @@
         copy.id = uid("project");
         copy.createdAt = new Date().toISOString();
         copy.updatedAt = copy.createdAt;
+        _clearDealMarks(copy);
         copy.deadline = saved.deadline ? _shiftDateByRepeat(saved.deadline, "monthly") : "";
         copy.paid = 0;
         copy.debt = numberValue(copy.total, 0);
@@ -14725,6 +14830,7 @@
         if (state.catalogEditId) { closeCatalogEdit(); return true; }
         if (state.clientModal) { closeClientModal(); return true; }
         if (state.teamModal) { closeTeamModal(); return true; }
+        if (state.clientMsg) { closeClientMsg(); return true; }
         if (state.dealModal) { closeDealModal(); return true; }
         if (state.editTransactionModal) { closeEditTransactionModal(); return true; }
         if (state.finTrashModal) { closeFinTrash(); return true; }
@@ -15311,6 +15417,8 @@
       // сделки откатывался при следующем flushActiveProjectToSaved (flush пишет
       // existing.crmStatus из state.project.crmStatus).
       function _applyCrmStatus(proj, newStatus) {
+        // Сколько ждём ответа на КП, считают отсюда: updatedAt меняет любая правка.
+        if (proj.crmStatus !== newStatus) proj.stageAt = new Date().toISOString();
         proj.crmStatus = newStatus;
         if (proj.snapshot && proj.snapshot.project) proj.snapshot.project.crmStatus = newStatus;
         if (proj.id === state.activeProjectId) state.project.crmStatus = newStatus;
@@ -15430,6 +15538,7 @@
           ..._financeForSave(existing.total, snap.total, f),
           snapshot: snap
         };
+        if ((existing.crmStatus || "Лид") !== next.crmStatus) next.stageAt = new Date().toISOString();
 
         /* updatedAt ставим ТОЛЬКО если сделка вправду изменилась.
            Раньше он обновлялся безусловно, а функция вызывается и при простом
@@ -15995,7 +16104,7 @@
           state.docsModal ? "docs" :
           state.catalogGroupsConfigOpen ? "catalogGroups" :
           state.pkgCatsConfigOpen ? "pkgCats" :
-          state.adminModal ? "admin" : state.clientModal ? "client" : state.teamModal ? "team" :
+          state.adminModal ? "admin" : state.clientModal ? "client" : state.teamModal ? "team" : state.clientMsg ? "clientMsg" :
           state.dealModal ? "deal" : state.taskModal ? "task" :
           state.editTransactionModal ? "editTx" : state.finTrashModal ? "finTrash" : state.financeModal ? "finance" :
           state.packageEditModal ? "package" : state.catalogEditId ? "catalog" :
@@ -16024,6 +16133,7 @@
         else if (state.adminModal) { el.innerHTML = renderAdminModalHtml(); }
         else if (state.clientModal) { el.innerHTML = renderClientModalHtml(); }
         else if (state.teamModal) { el.innerHTML = renderTeamModalHtml(); }
+        else if (state.clientMsg) { el.innerHTML = renderClientMsgHtml(); }
         else if (state.dealModal) { el.innerHTML = renderDealModalHtml(); }
         else if (state.taskModal) { el.innerHTML = renderTaskModalHtml(); }
         else if (state.editTransactionModal) { el.innerHTML = renderEditTransactionModal(); }
@@ -21689,38 +21799,120 @@
          Задачи считаем ровно как раздел «Задачи» (_collectAllTasks, без задач
          закрытых сделок, «Готово» не в счёт) — иначе шапка скажет «3 задачи на
          сегодня», а раздел «1», и одному из чисел перестанут верить. */
-      function _homeTodayHtml(projects) {
-        const today = todayIso();
+      /* Сборка 512: вместо трёх чипов («Сдача сегодня», «N задач», «Просрочено») —
+         сами дела, каждое со своей кнопкой. Чип говорил, что что-то горит, и
+         отправлял искать, что именно; строка называет дело и даёт его сделать. */
+      let _homeActsOpen = false;
+      function _homeActions(projects) {
+        const today = todayIso(), acts = [];
         const active = (projects || []).filter(p => !isDealInactive(p.crmStatus || "Лид"));
-        const deadlines = active.filter(p => p.deadline === today);
-        const rows = _collectAllTasks().filter(r => !r.dealClosed && r.task.status !== "Готово");
-        const dueToday = rows.filter(r => r.task.deadline === today).length;
-        const overdue = rows.filter(r => r.task.deadline && r.task.deadline < today).length;
-
-        const chips = [];
-        if (deadlines.length) {
-          const one = deadlines.length === 1 ? deadlines[0] : null;
-          chips.push(`<button type="button" class="db-today-chip is-deadline"
-            ${one ? `data-deal="${escapeHtml(one.id)}" onclick="app.openDeal(this.dataset.deal)"` : `onclick="app.go('global-calendar')"`}>
-            ${icon("calendar", 13)}<span>${one
-              ? `Сдача сегодня: <b>${escapeHtml(one.name || "Без названия")}</b>`
-              : `Сегодня сдача по <b>${deadlines.length}</b> ${plural(deadlines.length, "сделке", "сделкам", "сделкам")}`}</span>
-          </button>`);
+        const dayN = (iso) => Math.round((new Date(iso + "T00:00:00") - new Date(today + "T00:00:00")) / 86400000);
+        const days = (n) => `${n} ${plural(n, "день", "дня", "дней")}`;
+        const seen = new Set();
+        const add = (kind, rank, sort, o) => acts.push({ kind, rank, sort, ...o });
+        const deal = (p) => ({ title: p.name || "Без названия", client: p.client || "", dealId: p.id });
+        active.forEach(p => {
+          const st = p.crmStatus || "Лид", late = p.deadline && !DEAL_DELIVERED.has(st) ? dayN(p.deadline) : null;
+          if (late !== null && late <= 0) {
+            seen.add(p.id);
+            if (late === 0) add("due", 0, 0, { ...deal(p), icon: "calendar", tone: "danger", why: "Сдача сегодня", act: "Открыть" });
+            else add("late", 1, late, { ...deal(p), icon: "calendar", tone: "danger", why: late === -1 ? "Срок сдачи был вчера" : `Срок сдачи прошёл ${days(-late)} назад`, act: "Открыть" });
+            return;
+          }
+          const debt = _dealDebt(p), stage = _debtStage(p), since = _daysSince(p.debtRemindedAt);
+          const quiet = since !== null && since < REMIND_PAUSE_DAYS;
+          const stand = _daysSince(p.stageAt || p.updatedAt) || 0;
+          if (stage === "due" && debt > 0 && !quiet) {
+            seen.add(p.id);
+            add("money", 4, -debt, { ...deal(p), icon: "wallet", tone: "warn", why: `Работа сдана, осталось получить ${money(debt)}${since !== null ? `, напоминали ${_agoText(p.debtRemindedAt)}` : ""}`, act: "Напомнить", msg: "pay" });
+          } else if (st === "Договор" && debt > 0 && numberValue(p.paid, 0) <= 0 && !quiet && stand >= 2) {
+            seen.add(p.id);
+            add("money", 4, -debt, { ...deal(p), icon: "wallet", tone: "warn", why: `Договор есть, предоплаты нет ${days(stand)}`, act: "Напомнить", msg: "pay" });
+          } else if (st === "КП отправлено" && stand >= REMIND_PAUSE_DAYS && !((_daysSince(p.kpRemindedAt) ?? 99) < REMIND_PAUSE_DAYS)) {
+            seen.add(p.id);
+            add("kp", 5, -stand, { ...deal(p), icon: "doc", tone: "info", why: `КП без ответа ${days(stand)}`, act: "Спросить", msg: "kp" });
+          } else if ((st === "Лид" || st === "Бриф") && stand >= 2) {
+            seen.add(p.id);
+            const ready = numberValue(p.total, 0) > 0;
+            add("lead", 6, -stand, { ...deal(p), icon: ready ? "send" : "pencil", tone: "info", why: ready ? `Смета на ${money(p.total)} готова, КП не отправлено` : `Смета не начата ${days(stand)}`, act: ready ? "Открыть КП" : "К смете", tab: ready ? "proposal" : "estimate" });
+          }
+          if (!seen.has(p.id) && late !== null && late <= 3) add("soon", 7, late, { ...deal(p), icon: "calendar", tone: "info", why: `Сдача ${_startWhen(p.deadline)}`, act: "Открыть" });
+        });
+        _collectAllTasks().filter(r => !r.dealClosed && r.task.status !== "Готово" && r.task.deadline && r.task.deadline <= today).forEach(r => {
+          const n = dayN(r.task.deadline);
+          add(n < 0 ? "taskLate" : "taskToday", n < 0 ? 2 : 3, n, {
+            title: r.task.title || "Задача", client: r.projectName || "", icon: "check", tone: n < 0 ? "danger" : "info",
+            why: [n < 0 ? `Задача просрочена на ${days(-n)}` : "Задача на сегодня", r.task.assignee].filter(Boolean).join(", "),
+            taskId: r.task.id, taskDeal: r.kind === "global" ? "" : r.projectId, isTask: true,
+          });
+        });
+        /* Больше трёх однотипных дел — одной строкой: пятнадцать старых сделок с
+           прошедшим сроком вытеснили бы всё остальное, и список перестали бы читать. */
+        const sum = {
+          late: n => ({ title: `Срок сдачи прошёл у ${n} ${plural(n, "сделки", "сделок", "сделок")}`, icon: "calendar", tone: "danger", act: "Показать", go: "late" }),
+          taskLate: n => ({ title: `Просрочено ${n} ${plural(n, "задача", "задачи", "задач")}`, icon: "check", tone: "danger", act: "Разобрать", go: "taskLate" }),
+          taskToday: n => ({ title: `${n} ${plural(n, "задача", "задачи", "задач")} на сегодня`, icon: "check", tone: "info", act: "Показать", go: "taskToday" }),
+          money: n => ({ title: `${n} ${plural(n, "клиент", "клиента", "клиентов")}, кому пора напомнить об оплате`, icon: "wallet", tone: "warn", act: "Показать", go: "money" }),
+          kp: n => ({ title: `${n} КП без ответа`, icon: "doc", tone: "info", act: "Показать", go: "kp" }),
+          lead: n => ({ title: `${n} ${plural(n, "заявка ждёт", "заявки ждут", "заявок ждут")} смету или КП`, icon: "send", tone: "info", act: "Показать", go: "lead" }),
+        };
+        const out = [];
+        [...new Set(acts.map(x => x.kind))].forEach(kind => {
+          const list = acts.filter(x => x.kind === kind).sort((x, y) => x.sort - y.sort);
+          if (list.length <= 3 || !sum[kind]) { out.push(...list); return; }
+          const debt = kind === "money" ? list.reduce((s, x) => s - x.sort, 0) : 0;
+          out.push({ ...sum[kind](list.length), rank: list[0].rank, sort: list[0].sort, n: list.length,
+            why: kind === "money" && debt > 0 ? `Всего ${money(debt)}` : `Например, «${list[0].title}»` });
+        });
+        return out.sort((x, y) => (x.rank - y.rank) || (x.sort - y.sort));
+      }
+      function homeGo(where) {
+        if (where === "taskLate" || where === "taskToday") {
+          state.globalTaskStatusFilter = "active"; state.globalTaskProjectFilter = "all";
+          state.globalTaskDue = where === "taskLate" ? "overdue" : "today";
+          go("global-tasks");
+        } else if (where === "money") { state.gFinSubTab = "receivables"; go("global-finances"); }
+        else if (where === "late") { state.crmSort = "deadline"; dashFilterDeals("all"); }
+        else dashFilterDeals(where === "kp" ? "КП отправлено" : "Лид");
+      }
+      // Плитки на телефоне: четыре главных, остальные шесть по кнопке. Выбор помнит устройство.
+      const _homeStatsAll = () => { try { return localStorage.getItem("adervis_home_stats") === "all"; } catch (e) { return false; } };
+      function toggleHomeStats() {
+        try { localStorage.setItem("adervis_home_stats", _homeStatsAll() ? "" : "all"); } catch (e) { /* хранилище закрыто: остаются четыре главных */ }
+        render();
+      }
+      function toggleHomeActs() { _homeActsOpen = !_homeActsOpen; render(); }
+      function _homeTodayHtml(projects) {
+        const acts = _homeActions(projects);
+        if (!acts.length) {
+          const next = (projects || []).filter(p => p.deadline && p.deadline > todayIso() && !DEAL_DELIVERED.has(p.crmStatus || "Лид"))
+            .sort((x, y) => String(x.deadline).localeCompare(String(y.deadline)))[0];
+          return `<div class="todo is-calm">${icon("check", 15)}<span><b>На сегодня дел нет.</b>${next ? ` Ближайшая сдача ${escapeHtml(_startWhen(next.deadline))}: ${escapeHtml(next.name || "сделка")}` : ""}</span></div>`;
         }
-        if (dueToday) {
-          chips.push(`<button type="button" class="db-today-chip" onclick="app.go('global-tasks')">
-            ${icon("check", 13)}<span><b>${dueToday}</b> ${plural(dueToday, "задача", "задачи", "задач")} на сегодня</span>
-          </button>`);
-        }
-        if (overdue) {
-          chips.push(`<button type="button" class="db-today-chip is-overdue" onclick="app.go('global-tasks')">
-            ${icon("warning", 13)}<span>Просрочено: <b>${overdue}</b></span>
-          </button>`);
-        }
-        if (!chips.length) {
-          return `<div class="db-today"><span class="db-today-calm">${icon("check", 13)} На сегодня задач нет</span></div>`;
-        }
-        return `<div class="db-today" aria-label="Что на сегодня">${chips.join("")}</div>`;
+        const limit = window.matchMedia("(max-width: 1100px)").matches ? 4 : 6;
+        const shown = _homeActsOpen ? acts : acts.slice(0, limit);
+        const q = (s) => String(s || "").replace(/'/g, "");
+        const row = (x) => {
+          const open = x.go ? `app.homeGo('${x.go}')`
+            : x.isTask ? (x.taskDeal ? `app.openDeal('${q(x.taskDeal)}');app.setDealView('tasks')` : `app.openGlobalTaskModal('${q(x.taskId)}')`)
+            : `app.openDeal('${q(x.dealId)}')${x.tab ? `;app.setDealView('${x.tab}')` : ""}`;
+          const btn = x.isTask
+            ? `<button type="button" class="btn small todo-btn" onclick="${x.taskDeal ? `app.toggleProjectTaskDone('${q(x.taskDeal)}','${q(x.taskId)}')` : `app.toggleGlobalTaskDone('${q(x.taskId)}')`}">Готово</button>`
+            : `<button type="button" class="btn small todo-btn" onclick="${x.msg ? `app.openClientMsg('${q(x.dealId)}','${x.msg}')` : open}">${x.act}</button>`;
+          return `<li class="todo-row is-${x.tone}">
+            <span class="todo-ic" aria-hidden="true">${icon(x.icon, 15)}</span>
+            <button type="button" class="todo-main" onclick="${open}">
+              <span class="todo-title">${escapeHtml(x.title)}</span>
+              <span class="todo-why"><b>${escapeHtml(x.why)}</b>${x.client ? ` · ${escapeHtml(x.client)}` : ""}</span>
+            </button>
+            ${btn}
+          </li>`;
+        };
+        const rest = acts.length - limit;
+        return `<section class="todo" aria-label="Что сделать сегодня">
+          <div class="todo-head"><h2>Что сделать сегодня</h2>${rest > 0 ? `<button type="button" class="u-linkbtn" aria-expanded="${_homeActsOpen}" onclick="app.toggleHomeActs()">${_homeActsOpen ? "Свернуть" : `Ещё ${rest}`}</button>` : ""}</div>
+          <ul class="todo-list">${shown.map(row).join("")}</ul>
+        </section>`;
       }
 
       function renderHome() {
@@ -21942,17 +22134,18 @@
               <div class="db-header-left">
         <h1 class="db-greeting">${_greetingByHour()}, ${escapeHtml(_adminSession?.user?.user_metadata?.name || _adminSession?.user?.user_metadata?.full_name || (_adminSession?.user?.email||"").split("@")[0] || "команда")}</h1>
                 <p class="db-date">В ${curMonthName} · ${projects.length} ${plural(projects.length, "сделка", "сделки", "сделок")} · ${inWork} в работе</p>
-                ${_homeTodayHtml(projects)}
               </div>
               <div class="db-header-date" aria-hidden="true">${escapeHtml(new Date().toLocaleDateString("ru-RU", { weekday: "long", day: "numeric", month: "long" }))}</div>
             </div>
 
             ${introOnTop ? introBlock : ""}
 
+            ${_homeTodayHtml(projects)}
+
             ${isStartTier() ? renderStartHomeStrip(projects) : ""}
 
             <!-- ── STAT STRIP ─────────────────────────────── -->
-            <div class="db-stat-row">
+            <div class="db-stat-row${_homeStatsAll() ? " is-all" : ""}">
               <div class="db-stat" onclick="app.go('global-finances')" title="Выручка / мес">
                 <div class="db-stat-top"><span class="db-stat-icon" style="background:rgba(22,163,74,.15);color:var(--text-success)"><svg viewBox="0 0 16 16" fill="currentColor">${EMPTY_ICON_PATHS.money}</svg></span><span class="db-stat-label">Выручка / мес</span></div>
                 <div class="db-stat-value-row"><span class="db-stat-value">${money(monthRevenue)}</span>${sparklineSvg(sparkRevenue, "spkRev", "var(--text-success)")}</div>
@@ -22084,6 +22277,7 @@
                 <div class="db-stat-delta ${cls}" title="Все сделки, кроме архивных, за всё время: сколько выставлено и сколько из этого получено${over > 0 ? `. Переплата ${money(over)} (${overDeals.length} ${plural(overDeals.length, "сделка", "сделки", "сделок")}: ${escapeHtml(overTitle)}) в долю не входит` : ""}">${billed > 0 ? money(got) + " из " + money(billed) : "нет сумм"}</div>
               </div>`;
               })()}
+              <button type="button" class="db-stat-more" aria-expanded="${_homeStatsAll()}" onclick="app.toggleHomeStats()">${_homeStatsAll() ? "Свернуть показатели" : "Ещё 6 показателей"}</button>
             </div>
 
             ${renderUpgradeBanner(projects)}
@@ -24903,6 +25097,7 @@
               </select>
               <button type="button" class="catalog-action-btn no-print" onclick="app.assignNewTeamMemberToLine('${id}')" title="Добавить нового участника и назначить на эту позицию">+</button>
             </div>
+            ${(() => { const x = _lineClash(line); return x ? `<p class="line-clash no-print" role="note">${icon("warning", 12)} ${escapeHtml(_shortDay(x.day))} уже занят: «${escapeHtml(x.deal)}»</p>` : ""; })()}
           `)
         );
 
@@ -26213,7 +26408,7 @@
 
         return `
           <div class="panel">
-            <div class="section-title">
+            <div class="section-title clients-head">
               <div>
                 <h1>${h1Icon("person")}Клиенты ${clients.length ? `<span style="font-size:16px;font-weight:500;color:var(--muted);margin-left:4px">${clients.length}</span>` : ""}</h1>
               </div>
@@ -27648,7 +27843,7 @@
                         он рядом. Сама выгрузка живёт в разделе «Смета». */""}
                   <div class="toolbar">
           <button class="btn" onclick="app.printInvoice()" title="Сформировать счёт на оплату PDF"> Счёт</button>
-          ${(state.savedProjects||[]).find(p=>p.id===state.activeProjectId)?.debt > 0 ? `<button class="btn" onclick="app.sendDebtReminder()" title="Отправить напоминание о долге в Telegram"> Напомнить об оплате</button>` : ""}
+          ${f.debt > 0 && state.activeProjectId ? `<button class="btn" onclick="app.openClientMsg()" title="Готовый текст клиенту в Telegram, WhatsApp или на почту">${icon("send", 13)} Напомнить об оплате</button>` : ""}
                   </div>
                 </div>
               `}
@@ -27676,7 +27871,11 @@
                 <div class="fin-card ${noEstimate ? "" : f.debt > 0 ? "debt-card" : "income-card"}">
                   <h3>${statIc("Долг")}Долг</h3>
                   <div class="fin-amount" style="color:${noEstimate ? "var(--muted)" : f.debt > 0 ? "var(--text-warning)" : "var(--text-success)"}">${noEstimate ? dash : money(f.debt)}</div>
-                  <div class="fin-sub">${noEstimate ? "Счёт ещё не выставлен" : f.debt > 0 ? "Ожидаем" : "Закрыто"}</div>
+                  <div class="fin-sub">${noEstimate ? "Счёт ещё не выставлен" : f.debt > 0 ? (() => {
+                    const sp = (state.savedProjects || []).find(p => p.id === state.activeProjectId);
+                    if (!sp) return "Ожидаем";
+                    return `<button class="u-linkbtn no-print" onclick="app.openClientMsg()" title="Готовый текст клиенту в Telegram, WhatsApp или на почту">Напомнить клиенту</button>${sp.debtRemindedAt ? ` <span>напоминали ${escapeHtml(_agoText(sp.debtRemindedAt))}</span>` : ""}`;
+                  })() : "Закрыто"}</div>
                 </div>
                 <div class="fin-card expense-card" title="План: начислено (себестоимость строк сметы + выплаты команде + расходы). Факт: уже выплачено">
                   <h3>${statIc("Расходы")}Расходы <span class="fin-tag">план</span></h3>
@@ -28041,6 +28240,119 @@
         return map;
       }
 
+      /* Кто чем занят по дням (сборка 512). Источники те же, что у карточек: строки
+         сметы с ответственным и датой, задачи со сроком, сдача сделок, где человек в
+         команде. День ставят по умолчанию в момент добавления строки, поэтому
+         сегодняшняя дата строки считается работой, только если сделка уже в работе. */
+      let _teamDayPick = "", _teamDaysFrom = 0, _teamDaysMemo = null;
+      function _teamDaysMap() {
+        const today = todayIso(), out = {}, byName = {};
+        (state.companyTeam || []).forEach(m => { out[m.id] = {}; byName[String(m.name || "").trim().toLowerCase()] = m.id; });
+        const put = (id, day, it) => { if (out[id] && _isoDay(day)) (out[id][day] = out[id][day] || []).push(it); };
+        (state.savedProjects || []).forEach(p => {
+          const live = p.id === state.activeProjectId, snap = p.snapshot || {};
+          const status = (live ? state.project.crmStatus : p.crmStatus) || "Лид";
+          if (isDealInactive(status)) return;
+          const deal = { dealId: p.id, deal: p.name || "Без названия" };
+          Object.entries((live ? state.selected : snap.selected) || {}).forEach(([key, l]) => {
+            if (!l || !l.assigneeId || l.optional) return;
+            const wd = (l.workDates || []).filter(_isoDay);
+            const name = l.lineName || (findItem(key, true) || {}).name || "Работа по смете";
+            (wd.length ? wd : [l.date]).forEach(d => {
+              if (!wd.length && d === today && !["Предоплата", "В работе"].includes(status)) return;
+              put(l.assigneeId, d, { ...deal, type: "work", title: name });
+            });
+          });
+          const due = live ? state.project.deadline : p.deadline;
+          if (due && !DEAL_DELIVERED.has(status)) ((live ? state.team : snap.team) || []).forEach(tm => {
+            put(tm.companyTeamId || byName[String(tm.name || "").trim().toLowerCase()], due, { ...deal, type: "due", title: "Сдача" });
+          });
+        });
+        _collectAllTasks().forEach(r => {
+          if (r.dealClosed || r.task.status === "Готово" || !r.task.deadline) return;
+          put(byName[String(r.task.assignee || "").trim().toLowerCase()], r.task.deadline, { type: "task", title: r.task.title || "Задача", dealId: r.projectId, deal: r.projectName });
+        });
+        return out;
+      }
+      /* Занят ли ответственный строки в её дни другой сделкой. Сегодняшнюю дату не
+         проверяем: её строка получает сама, и подсказка врала бы на каждой второй. */
+      function _lineClash(line) {
+        if (!line || !line.assigneeId) return null;
+        const today = todayIso(), wd = (line.workDates || []).filter(_isoDay);
+        const days = (wd.length ? wd : [line.date]).filter(d => _isoDay(d) && d > today);
+        if (!days.length) return null;
+        // Карта одна на всю перерисовку: в раскрытой смете таких строк бывает тридцать.
+        if (!_teamDaysMemo) { _teamDaysMemo = _teamDaysMap(); queueMicrotask(() => { _teamDaysMemo = null; }); }
+        const mine = _teamDaysMemo[line.assigneeId] || {};
+        for (const d of days) {
+          const other = (mine[d] || []).find(x => x.type === "work" && x.dealId !== state.activeProjectId);
+          if (other) return { day: d, deal: other.deal, dealId: other.dealId };
+        }
+        return null;
+      }
+      function setTeamView(v) { state.teamView = v === "days" ? "days" : "cards"; _teamDayPick = ""; save(); render(); }
+      function pickTeamDay(key) { _teamDayPick = _teamDayPick === key ? "" : key; render(); }
+      function shiftTeamDays(n) { _teamDaysFrom = n ? _teamDaysFrom + n : 0; _teamDayPick = ""; render(); }
+      function renderTeamDays(team) {
+        const map = _teamDaysMap(), today = todayIso();
+        const span = window.matchMedia("(max-width: 640px)").matches ? 7 : 14;
+        const from = _plusDays(today, _teamDaysFrom * 7);
+        const days = Array.from({ length: span }, (_, i) => _plusDays(from, i));
+        const D = days.map(iso => {
+          const d = new Date(iso + "T00:00:00");
+          return { iso, n: d.getDate(), wd: d.toLocaleDateString("ru-RU", { weekday: "short" }), off: d.getDay() === 0 || d.getDay() === 6, m: d.toLocaleDateString("ru-RU", { month: "short" }).replace(".", "") };
+        });
+        const kinds = { work: "Работа по смете", task: "Задача", due: "Сдача" };
+        const long = (iso) => new Date(iso + "T00:00:00").toLocaleDateString("ru-RU", { weekday: "long", day: "numeric", month: "long" });
+        const first = new Date(days[0] + "T00:00:00"), last = new Date(days[span - 1] + "T00:00:00");
+        const range = `${first.toLocaleDateString("ru-RU", { day: "numeric", month: "long" })} – ${last.toLocaleDateString("ru-RU", { day: "numeric", month: "long" })}`;
+        const rows = team.map(m => {
+          const { initials, hue } = clientAvatarParts(m), mine = map[m.id] || {};
+          const busy = days.filter(d => mine[d]).length;
+          const cells = D.map(d => {
+            const it = mine[d.iso] || [], key = m.id + "|" + d.iso, on = _teamDayPick === key;
+            const cls = `tday${d.off ? " is-off" : ""}${d.iso === today ? " is-today" : ""}`;
+            if (!it.length) return `<span class="${cls}"></span>`;
+            const top = it.some(x => x.type === "due") ? "due" : it.some(x => x.type === "work") ? "work" : "task";
+            const deals = new Set(it.filter(x => x.type === "work").map(x => x.dealId)).size;
+            const label = `${m.name}, ${long(d.iso)}: ${it.map(x => x.type === "due" ? `сдача «${x.deal}»` : x.title).join("; ")}`;
+            return `<span class="${cls}"><button type="button" class="tday-btn is-${top}${deals > 1 ? " is-clash" : ""}${on ? " is-on" : ""}" aria-expanded="${on}" aria-label="${escapeHtml(label)}" title="${escapeHtml(label)}" onclick="app.pickTeamDay('${key.replace(/'/g, "")}')">${it.length}</button></span>`;
+          }).join("");
+          const pick = _teamDayPick.startsWith(m.id + "|") ? _teamDayPick.split("|")[1] : "";
+          const list = pick ? (mine[pick] || []) : [];
+          return `
+            <div class="tdays-row${busy ? "" : " is-free"}">
+              <button type="button" class="tdays-who" onclick="app.openTeamModal('${m.id}')" title="Открыть карточку: ${escapeHtml(m.name)}">
+                <span class="client-avatar" style="--av:var(--tint-${hue})" aria-hidden="true">${escapeHtml(initials)}</span>
+                <span class="tdays-id"><b>${escapeHtml(m.name)}</b><small>${busy ? `${busy} ${plural(busy, "день занят", "дня заняты", "дней заняты")}` : "всё свободно"}</small></span>
+              </button>
+              ${cells}
+            </div>
+            ${list.length ? `<div class="tdays-pick">
+              <div class="tdays-pick-head"><b>${escapeHtml(long(pick))}</b><button type="button" class="u-linkbtn" onclick="app.pickTeamDay('')">Скрыть</button></div>
+              ${list.map(x => `<button type="button" class="tdays-item is-${x.type}"${x.dealId ? ` onclick="app.openDeal('${String(x.dealId).replace(/'/g, "")}')${x.type === "task" ? `;app.setDealView('tasks')` : ""}"` : ` onclick="app.go('global-tasks')"`}>
+                <span class="tdays-kind">${kinds[x.type]}</span><span class="tdays-what">${x.type === "due" ? escapeHtml(x.deal) : escapeHtml(x.title)}</span>${x.type === "due" || !x.deal ? "" : `<span class="tdays-deal">${escapeHtml(x.deal)}</span>`}
+              </button>`).join("")}
+            </div>` : ""}`;
+        }).join("");
+        return `
+          <div class="tdays" style="--n:${span}">
+            <div class="tdays-bar no-print">
+              <b>${range}</b>
+              <div class="u-flex-g8">
+                ${_teamDaysFrom ? `<button type="button" class="btn small" onclick="app.shiftTeamDays(0)">Сегодня</button>` : ""}
+                <button type="button" class="icon-btn tdays-prev" onclick="app.shiftTeamDays(-1)" aria-label="На неделю раньше" title="На неделю раньше">${icon("chevron", 13)}</button>
+                <button type="button" class="icon-btn" onclick="app.shiftTeamDays(1)" aria-label="На неделю позже" title="На неделю позже">${icon("chevron", 13)}</button>
+              </div>
+            </div>
+            <div class="tdays-grid" role="group" aria-label="Занятость команды по дням">
+              <div class="tdays-row is-head"><span></span>${D.map((d, i) => `<span class="tday-h${d.off ? " is-off" : ""}${d.iso === today ? " is-today" : ""}"><small>${escapeHtml(d.wd)}</small><b>${d.n}</b>${i === 0 || d.n === 1 ? `<small class="tday-m">${escapeHtml(d.m)}</small>` : ""}</span>`).join("")}</div>
+              ${rows}
+            </div>
+            <div class="tdays-legend"><span class="is-work">работа по смете</span><span class="is-task">задача</span><span class="is-due">сдача</span><span class="is-clash">две сделки в один день</span></div>
+          </div>`;
+      }
+
       function renderCompanyTeam() {
         const allTeam = state.companyTeam || [];
         const load = _teamLoadMap();
@@ -28057,6 +28369,7 @@
         if (_tmKey !== _teamLimitKey) { _teamLimitKey = _tmKey; _teamVisibleLimit = TEAM_PAGE_SIZE; }
         const shownTeam = team.slice(0, _teamVisibleLimit);
         const teamHidden = team.length - shownTeam.length;
+        const daysView = state.teamView === "days" && allTeam.length > 0;
 
         return `
           <div class="panel">
@@ -28069,7 +28382,11 @@
                 <h1>${h1Icon("team")}Команда ${allTeam.length ? `<span style="font-size:16px;font-weight:500;color:var(--muted);margin-left:4px">${teamQuery ? `${team.length} из ${allTeam.length}` : allTeam.length}</span>` : ""}</h1>
                 <p>Кто чем занят сейчас. Людей отсюда назначают в сделки и на строки сметы.</p>
               </div>
-              <div class="toolbar no-print">
+              <div class="toolbar team-tools no-print">
+                ${allTeam.length ? `<div class="deal-view-toggle no-print" role="group" aria-label="Вид команды">
+                  <button class="deal-view-btn ${daysView ? "" : "active"}" aria-pressed="${!daysView}" onclick="app.setTeamView('cards')" title="Карточки: проекты, задачи, выплаты" aria-label="Показать карточками">${icon("grid", 14) || icon("clipboard", 14)}</button>
+                  <button class="deal-view-btn ${daysView ? "active" : ""}" aria-pressed="${daysView}" onclick="app.setTeamView('days')" title="По дням: кто когда занят" aria-label="Показать занятость по дням">${icon("calendar", 14)}</button>
+                </div>` : ""}
                 ${allTeam.length ? `<button class="btn primary" onclick="app.createCompanyTeamMember()">${icon("plus", 13)} Участник</button>` : ""}
               </div>
             </div>
@@ -28113,7 +28430,7 @@
               cta: { label: "Показать всех", onclick: "app.setTeamSeg('all')" }
             }) : ""}
 
-            <div class="grid three clients-grid team-grid">
+            ${daysView ? (shownTeam.length ? renderTeamDays(shownTeam) : "") : `<div class="grid three clients-grid team-grid">
               ${allTeam.length ? shownTeam.map(m => renderCompanyTeamCard(m, load[m.id])).join("") : emptyState({
                 icon: "users",
                 title: "Команда пока пуста",
@@ -28121,7 +28438,7 @@
                 style: "grid-column:1/-1",
                 cta: { label: "Участник", ic: "plus", onclick: "app.createCompanyTeamMember()" }
               })}
-            </div>
+            </div>`}
             ${teamHidden > 0 ? `
               <div class="show-more-row no-print">
                 <button class="btn" onclick="app.teamShowMore()">Показать ещё ${Math.min(TEAM_PAGE_SIZE, teamHidden)} · осталось ${teamHidden}</button>
@@ -29041,52 +29358,46 @@
       // Завершённые/Архив), что формируют allDebt в renderGlobalFinances.
       function renderReceivablesTab() {
         const debtors = (state.savedProjects || [])
-          .filter(p => !isDealInactive(p.crmStatus || "Лид") && Math.max(0, numberValue(p.total, 0) - numberValue(p.paid, 0)) > 0)
-          .map(p => ({ ...p, _debt: Math.max(0, numberValue(p.total, 0) - numberValue(p.paid, 0)), _u: dealDeadlineUrgency(p) }))
-          .sort((a, b) => {
-            const rank = u => !u ? 3 : u.level === "overdue" ? 0 : u.level === "critical" ? 1 : u.level === "warning" ? 2 : 3;
-            const ra = rank(a._u), rb = rank(b._u);
-            return ra !== rb ? ra - rb : b._debt - a._debt;
-          });
-        const totalDebt = debtors.reduce((s, p) => s + p._debt, 0);
-
+          .filter(p => !isDealInactive(p.crmStatus || "Лид") && _dealDebt(p) > 0)
+          .map(p => ({ p, debt: _dealDebt(p), u: dealDeadlineUrgency(p), st: _debtStage(p) }));
+        const total = debtors.reduce((s, x) => s + x.debt, 0);
+        if (!debtors.length) return emptyState({ icon: "money", title: "Никто не должен", text: "Все сделки в работе оплачены полностью." });
+        /* Одна таблица смешивала три разных случая: работа сдана и деньги пора
+           получить, работа идёт, клиент ещё даже не согласился. Действие у каждого
+           своё, поэтому три списка, и первый из них — тот, где уже пора писать. */
+        const rank = u => !u ? 3 : u.level === "overdue" ? 0 : u.level === "critical" ? 1 : u.level === "warning" ? 2 : 3;
+        const row = ({ p, debt, u, st }) => {
+          const id = p.id.replace(/'/g, "");
+          const paid = numberValue(p.paid, 0), sum = numberValue(p.total, 0);
+          const ago = p.debtRemindedAt ? `напоминали ${_agoText(p.debtRemindedAt)}` : "";
+          const late = u && u.level !== "ok" && st !== "early" ? `<span class="debt-when" style="color:${u.color}">${escapeHtml(u.label)}</span>` : "";
+          return `
+            <div class="debt-row" style="--status-color:${CRM_STATUS_COLOR[p.crmStatus || "Лид"] || "var(--muted)"}">
+              <button type="button" class="debt-main" onclick="app.openDeal('${id}');app.setDealView('finance')" title="Открыть финансы сделки">
+                <span class="debt-name">${escapeHtml(p.name || "Без названия")}</span>
+                <span class="debt-sub">${p.client ? `${escapeHtml(p.client)} · ` : ""}<span class="kp-row-stage">${escapeHtml(p.crmStatus || "Лид")}</span>${late ? " · " + late : ""}${ago ? ` · ${escapeHtml(ago)}` : ""}</span>
+              </button>
+              <span class="debt-sum"><b>${money(debt)}</b><small>${paid > 0 ? `из ${money(sum)}` : "оплат не было"}</small></span>
+              ${st === "early" ? "" : `<button type="button" class="btn small debt-act${st === "due" ? " primary" : ""}" onclick="app.openClientMsg('${id}')">${icon("send", 13)} Напомнить</button>`}
+            </div>`;
+        };
+        const groups = [
+          { st: "due", title: "Пора получить", note: "работа сдана" },
+          { st: "work", title: "В работе", note: "остаток по договорённости" },
+          { st: "early", title: "Ещё не согласованы", note: "клиент пока не подтвердил сумму" },
+        ].map(g => ({ ...g, list: debtors.filter(x => x.st === g.st).sort((a, b) => (rank(a.u) - rank(b.u)) || (b.debt - a.debt)) })).filter(g => g.list.length);
         return `
-          <div class="fin-action-bar no-print" style="margin-bottom:12px">
-            <span style="font-size:12px;color:var(--muted)">${debtors.length ? `${debtors.length} ${plural(debtors.length, "сделка", "сделки", "сделок")} с долгом · ${money(totalDebt)} к получению` : "Должников нет, всё оплачено"}</span>
-          </div>
-          <div class="fin-table-wrap">
-            <table class="fin-table">
-              <thead>
-                <tr>
-                  <th>Проект</th>
-                  <th>Клиент</th>
-                  <th>Дедлайн</th>
-                  <th class="ta-right">Долг</th>
-                </tr>
-              </thead>
-              <tbody>
-                ${debtors.length ? debtors.map(p => `
-                  <tr class="u-pointer" title="Открыть финансы сделки" onclick="app.openDeal('${p.id.replace(/'/g,"")}');app.setDealView('finance')">
-                    <td title="${escapeHtml(p.name)}" style="font-size:12px;font-weight:750;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(p.name)}</td>
-                    <td style="font-size:12px;color:var(--muted);max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(p.client || "—")}</td>
-                    <td style="font-size:12px;white-space:nowrap;color:${p._u && p._u.level!=="ok" ? p._u.color : "var(--muted)"}">${p.deadline ? escapeHtml(formatDate(p.deadline)) + (p._u && p._u.level!=="ok" ? ` · ${escapeHtml(p._u.label)}` : "") : "—"}</td>
-                    <td class="amount-cell expense" style="text-align:right">${money(p._debt)}</td>
-                  </tr>
-                `).join("") : `
-                  <tr><td colspan="4" style="text-align:center;padding:32px;color:var(--muted)">Все активные сделки оплачены полностью </td></tr>
-                `}
-              </tbody>
-              ${debtors.length ? `
-                <tfoot class="fin-table-footer">
-                  <tr>
-                    <td colspan="3" class="u-meta">Итого долг</td>
-                    <td class="amount-cell expense" style="text-align:right">${money(totalDebt)}</td>
-                  </tr>
-                </tfoot>
-              ` : ""}
-            </table>
-          </div>
-        `;
+          <div class="debts">
+            ${groups.map(g => `
+              <section class="debt-group is-${g.st}">
+                <div class="debt-group-head">
+                  <h2>${g.title}</h2><span>${g.note}</span>
+                  <b>${money(g.list.reduce((s, x) => s + x.debt, 0))}</b>
+                </div>
+                ${g.list.map(row).join("")}
+              </section>`).join("")}
+            ${groups.length > 1 ? `<p class="debt-total">Всего по активным сделкам <b>${money(total)}</b></p>` : ""}
+          </div>`;
       }
 
       function renderGlobalFinances() {
@@ -33947,17 +34258,183 @@ grant execute on function update_telegram_recipients(uuid, jsonb) to authenticat
       /* ═══════════════════════════════════════════════════════
          ГЛАВНОЕ МЕНЮ (клик по логотипу, бургер, «Ещё» в нижней навигации)
       ═══════════════════════════════════════════════════════ */
-      async function sendDebtReminder(projectId) {
-        const proj = (state.savedProjects || []).find(p => p.id === (projectId || state.activeProjectId));
-        if (!proj) { toast("Проект не найден"); return; }
-        const debt = (proj.total || 0) - (proj.paid || 0);
-        if (debt <= 0) { toast("Долга нет, оплата получена полностью"); return; }
-        if (!(state.telegramChatIds || []).length) { toast("Настройте Telegram-уведомления в Настройках"); return; }
-    const msg = ` <b>Напоминание об оплате</b>\n\n<b>${escapeHtml(proj.name || "Проект")}</b>${proj.client ? "\nКлиент: " + escapeHtml(proj.client) : ""}\n\nСумма: ${money(proj.total || 0)}\nОплачено: ${money(proj.paid || 0)}\nОстаток: <b>${money(debt)}</b>`;
-        await sendTelegramNotification(msg);
-        _logActivity(proj.id, `Отправлено напоминание о долге ${money(debt)}`);
-        save();
-        toast(`Напоминание о долге ${money(debt)} отправлено в Telegram`);
+      /* Сообщение клиенту: оплата или ответ по КП (сборка 512).
+         Раньше «Напомнить об оплате» слала уведомление в Telegram САМОЙ студии, а
+         клиенту человек всё равно писал руками. Теперь окно даёт готовый текст и
+         открывает переписку там, где с клиентом и общаются. */
+      const REMIND_PAUSE_DAYS = 3;
+      // Копия сделки начинает с чистого листа: ни срока на этапе, ни прошлых напоминаний.
+      const _clearDealMarks = (p) => { delete p.stageAt; delete p.debtRemindedAt; delete p.kpRemindedAt; };
+      const _dealDebt = (p) => Math.max(0, numberValue(p && p.total, 0) - numberValue(p && p.paid, 0));
+      function _daysSince(iso) {
+        if (!iso) return null;
+        const d = new Date(iso), t = new Date();
+        if (isNaN(d.getTime())) return null;
+        d.setHours(0, 0, 0, 0); t.setHours(0, 0, 0, 0);
+        return Math.max(0, Math.round((t - d) / 86400000));
+      }
+      function _agoText(iso) {
+        const n = _daysSince(iso);
+        return n == null ? "" : n === 0 ? "сегодня" : n === 1 ? "вчера" : `${n} ${plural(n, "день", "дня", "дней")} назад`;
+      }
+      /* Где сделка по деньгам: «due» — работа сдана, деньги пора получить; «work» —
+         идёт работа; «early» — клиент ещё не согласился, и долгом это не назовёшь. */
+      function _debtStage(p) {
+        const s = p.crmStatus || "Лид";
+        if (s === "Сдано" || s === "Оплата") return "due";
+        if (["Договор", "Предоплата", "В работе"].includes(s) || numberValue(p.paid, 0) > 0) return "work";
+        return "early";
+      }
+      // Обращение: «Игорь Петрович» целиком, «Мария Климова» и «Климова Мария» → «Мария».
+      function _clientFirstName(client) {
+        const w = String((client && client.contactPerson) || "").trim().split(/\s+/).filter(Boolean);
+        if (!w.length) return "";
+        const patr = (x) => /(вич|вна|ична|инична)$/i.test(x || "");
+        const surname = (x) => (x || "").length >= 5 && /(ов|ова|ев|ева|ёв|ёва|ский|ская|цкий|цкая|енко)$/i.test(x);
+        if (w.length >= 3 && patr(w[2])) return w[1] + " " + w[2];
+        if (w.length === 2 && patr(w[1])) return w.join(" ");
+        return w.length > 1 && surname(w[0]) && !surname(w[1]) ? w[1] : w[0];
+      }
+      const _dealPortalUrl = (p) => {
+        const id = p.portalId || (p.id === state.activeProjectId && state.project.portalId) || ((_allPortals || []).find(x => x.project_id === p.id) || {}).id;
+        return id ? location.origin + location.pathname + "?portal=" + id : "";
+      };
+      function _clientMsgText(p, m) {
+        const name = _clientFirstName(getClientById(p.clientId));
+        const hi = name ? `Здравствуйте, ${name}!` : "Здравствуйте!";
+        const deal = `«${String(p.name || "Проект").trim()}»`;
+        const portal = _dealPortalUrl(p);
+        if (m.kind === "kp") {
+          return (m.tone === "firm"
+            ? `${hi} По проекту ${deal} держим для вас время, но без ответа долго не сможем. Подскажите, пожалуйста, начинаем или пока откладываем?`
+            : `${hi} Получилось посмотреть предложение по проекту ${deal}? Если есть вопросы или хочется что-то поменять в смете, напишите, поправим.`)
+            + (portal ? `\n\nПредложение здесь: ${portal}` : "");
+        }
+        const c = state.company || {};
+        const debt = _dealDebt(p), sum = money(m.part === "advance" ? m.advance : debt);
+        const of = numberValue(p.paid, 0) > 0 ? ` из ${money(p.total)}` : "";
+        const day = p.deadline && p.deadline > todayIso() ? new Date(p.deadline + "T00:00:00").toLocaleDateString("ru-RU", { day: "numeric", month: "long" }) : "";
+        const stage = _debtStage(p);
+        const body = m.part === "advance"
+          ? (m.tone === "firm"
+            ? `Напоминаем про предоплату по проекту ${deal}: ${sum}. Без неё не можем начать и держать за вами даты. Когда получится оплатить?`
+            : `По проекту ${deal} всё готово к старту. Осталась предоплата ${sum}, после неё сразу начинаем.`)
+          : stage === "due"
+          ? (m.tone === "firm"
+            ? `Работу по проекту ${deal} мы сдали, но остаток ${sum} пока не поступил. Напишите, пожалуйста, какого числа придёт оплата.`
+            : `Работу по проекту ${deal} мы сдали, остался последний платёж: ${sum}. Подскажите, пожалуйста, когда получится оплатить?`)
+          : (m.tone === "firm"
+            ? `Напоминаем про остаток по проекту ${deal}: ${sum}${of}. Просим закрыть его до сдачи${day ? ", " + day : ""}.`
+            : `Работаем над проектом ${deal}. По оплате осталось ${sum}${of}. Удобно закрыть сейчас или к сдаче${day ? " " + day : ""}?`);
+        const how = c.payMethod === "link" && c.payLink ? `\n\nОплатить можно по ссылке: ${c.payLink}`
+          : c.payMethod === "requisites" && c.payDetails ? `\n\nРеквизиты:\n${String(c.payDetails).trim()}`
+          : m.part === "advance" && portal && c.payMethod === "yookassa" ? `\n\nСмета и оплата здесь: ${portal}` : "";
+        return `${hi} ${body}${how}`;
+      }
+      function _clientMsgChannels(client) {
+        const soc = socialsOf(client).filter(x => x.href);
+        const own = (type) => soc.find(x => x.type === type);
+        const d = String((client && client.phone) || "").replace(/\D/g, "");
+        const intl = d.length === 11 && d[0] === "8" ? "7" + d.slice(1) : d.length === 10 ? "7" + d : d;
+        const tg = own("telegram"), wa = own("whatsapp"), out = [];
+        if (tg) out.push({ id: "telegram", label: "Telegram", to: tg.text, href: tg.href });
+        if (wa) out.push({ id: "whatsapp", label: "WhatsApp", to: wa.text, href: wa.href });
+        if (!tg && intl.length >= 10) out.push({ id: "telegram", label: "Telegram", to: client.phone, href: "https://t.me/+" + intl });
+        if (!wa && intl.length >= 10) out.push({ id: "whatsapp", label: "WhatsApp", to: client.phone, href: "https://wa.me/" + intl });
+        if (client && client.email) out.push({ id: "mail", label: "Почта", to: client.email, href: "mailto:" + client.email });
+        return out;
+      }
+      function openClientMsg(projectId, kind) {
+        const p = (state.savedProjects || []).find(x => x.id === (projectId || state.activeProjectId));
+        if (!p) { toast("Сделка не найдена"); return; }
+        const debt = _dealDebt(p);
+        if (kind !== "kp" && debt <= 0) { toast("Долга нет, всё оплачено"); return; }
+        // Размер предоплаты берём из условий самой сделки: нет слова про аванс, нет и выбора.
+        const terms = p.id === state.activeProjectId ? state.project.paymentTerms : p.snapshot && p.snapshot.project && p.snapshot.project.paymentTerms;
+        const advance = (advanceFromTerms(terms, p.total) || {}).сумма || 0;
+        const canAdvance = numberValue(p.paid, 0) <= 0 && _debtStage(p) !== "due" && advance > 0 && advance < debt;
+        const m = { dealId: p.id, kind: kind === "kp" ? "kp" : "pay", tone: "soft", advance, canAdvance, part: canAdvance ? "advance" : "rest" };
+        m.text = _clientMsgText(p, m);
+        state.clientMsg = m;
+        _armDirtyCheck(null);
+        renderModal();
+      }
+      function closeClientMsg() { state.clientMsg = null; renderModal(); }
+      function setClientMsg(key, value) {
+        const m = state.clientMsg;
+        if (!m) return;
+        if (key === "text") { m.text = value; return; }
+        m[key] = value;
+        const p = (state.savedProjects || []).find(x => x.id === m.dealId);
+        if (p) m.text = _clientMsgText(p, m);
+        renderModal();
+      }
+      function sendClientMsg(channelId) {
+        const m = state.clientMsg;
+        const p = m && (state.savedProjects || []).find(x => x.id === m.dealId);
+        if (!p) return;
+        const text = String(m.text || "").trim();
+        if (!text) { toast("Впишите текст сообщения"); return; }
+        if (p.__demo && channelId !== "copy") { toast("Это сделка-пример, писать некому. У вашего клиента откроется переписка"); return; }
+        const ch = _clientMsgChannels(getClientById(p.clientId)).find(x => x.id === channelId);
+        const enc = encodeURIComponent(text);
+        // Telegram не всегда подставляет текст в чат, поэтому он же лежит в буфере.
+        copyToClipboard(text, ch ? (ch.id === "telegram" ? "Текст скопирован. Если поле в чате пустое, вставьте его" : "") : "Текст скопирован, отправьте его клиенту");
+        if (ch) {
+          const url = ch.id === "mail"
+            ? `${ch.href}?subject=${encodeURIComponent((m.kind === "kp" ? "Предложение по проекту " : "Оплата по проекту ") + (p.name || ""))}&body=${enc}`
+            : ch.href + (ch.href.includes("?") ? "&" : "?") + "text=" + enc;
+          if (ch.id === "mail") location.href = url; else window.open(url, "_blank", "noopener");
+        }
+        const now = new Date().toISOString(), via = ch ? ch.label : "текст скопирован";
+        if (m.kind === "kp") { p.kpRemindedAt = now; _logActivity(p.id, `Спросили клиента про КП: ${via}`); }
+        else { p.debtRemindedAt = now; _logActivity(p.id, `Напомнили клиенту об оплате ${money(m.part === "advance" ? m.advance : _dealDebt(p))}: ${via}`); }
+        state.clientMsg = null;
+        save(); render();
+      }
+      function clientMsgAddContact() {
+        const p = (state.savedProjects || []).find(x => x.id === (state.clientMsg || {}).dealId);
+        state.clientMsg = null;
+        if (p && getClientById(p.clientId)) openClientModal(p.clientId);
+        else if (p) { renderModal(); openDealModal(p.id); }
+      }
+      function renderClientMsgHtml() {
+        const m = state.clientMsg;
+        const p = m && (state.savedProjects || []).find(x => x.id === m.dealId);
+        if (!p) return "";
+        const client = getClientById(p.clientId), chans = _clientMsgChannels(client);
+        const kp = m.kind === "kp", debt = _dealDebt(p), was = kp ? p.kpRemindedAt : p.debtRemindedAt;
+        const c = state.company || {};
+        const noPay = !kp && !((c.payMethod === "link" && c.payLink) || (c.payMethod === "requisites" && c.payDetails) || (c.payMethod === "yookassa" && m.part === "advance"));
+        const seg = (key, val, label) => `<button type="button" class="chip${m[key] === val ? " active" : ""}" aria-pressed="${m[key] === val}" onclick="app.setClientMsg('${key}','${val}')">${label}</button>`;
+        return `
+          <div class="modal-overlay" onclick="event.target===this&&app.closeClientMsg()">
+            <div class="modal-box cmsg" style="width:min(560px,calc(100vw - 32px))">
+              <div class="cmsg-head">
+                <div>
+                  <h2 class="u-title-20">${kp ? "Спросить про КП" : "Напомнить об оплате"}</h2>
+                  <p>${escapeHtml([p.name, (client && client.name) || p.client].filter(Boolean).join(" · "))}</p>
+                </div>
+                <button onclick="app.closeClientMsg()" class="u-modal-close" aria-label="Закрыть">${icon("close", 15)}</button>
+              </div>
+              ${kp ? "" : `<div class="cmsg-sum">
+                <span>Осталось получить</span><b>${money(debt)}</b>
+                <small>из ${money(p.total)}${was ? ` · напоминали ${escapeHtml(_agoText(was))}` : ""}</small>
+              </div>`}
+              ${m.canAdvance && !kp ? `<div class="cmsg-seg" role="group" aria-label="О чём пишем">${seg("part", "advance", `Предоплата ${money(m.advance)}`)}${seg("part", "rest", `Вся сумма ${money(debt)}`)}</div>` : ""}
+              <div class="cmsg-seg" role="group" aria-label="Тон письма">${seg("tone", "soft", "Мягко")}${seg("tone", "firm", "Настойчивее")}</div>
+              <label class="cmsg-label" for="clientMsgText">Текст можно поправить</label>
+              <textarea id="clientMsgText" class="cmsg-text" rows="7" oninput="app.setClientMsg('text',this.value)">${escapeHtml(m.text)}</textarea>
+              ${noPay ? `<p class="cmsg-note">В тексте нет, куда платить. <button type="button" class="u-linkbtn" onclick="app.closeClientMsg();app.go('settings');app._setSettingsTab('kp')">Добавить ссылку или реквизиты</button></p>` : ""}
+              <div class="cmsg-send">
+                ${chans.map((x, i) => `<button type="button" class="btn${i ? "" : " primary"}" onclick="app.sendClientMsg('${x.id}')" title="${escapeHtml(x.label + ": " + x.to)}">${icon(x.id, 14)} ${x.label}</button>`).join("")}
+                <button type="button" class="btn${chans.length ? "" : " primary"}" onclick="app.sendClientMsg('copy')">${icon("copy", 14)} Скопировать</button>
+              </div>
+              <p class="cmsg-note">${chans.length
+                ? "Откроется переписка с клиентом, отправите сами. В истории сделки останется отметка."
+                : `У клиента нет телефона, мессенджера и почты. <button type="button" class="u-linkbtn" onclick="app.clientMsgAddContact()">Добавить контакт</button>`}</p>
+            </div>
+          </div>`;
       }
 
       async function sendTelegramNotification(text) {
@@ -35224,6 +35701,7 @@ grant execute on function update_telegram_recipients(uuid, jsonb) to authenticat
         const proj = (state.savedProjects || []).find(p => p.id === m.id);
         if (proj) {
           proj.name = m.name || proj.name;
+          if (m.crmStatus && m.crmStatus !== proj.crmStatus) proj.stageAt = new Date().toISOString();
           proj.crmStatus = m.crmStatus || proj.crmStatus;
           proj.deadline = m.deadline || "";
           proj.manager = m.manager || "";
@@ -37371,6 +37849,7 @@ Email: _____________________              Email: _____________________
             else if (state.catalogEditId) { closeCatalogEdit(); }
             else if (state.clientModal) closeClientModal();
             else if (state.teamModal) closeTeamModal();
+            else if (state.clientMsg) closeClientMsg();
             else if (state.dealModal) closeDealModal();
             else if (state.editTransactionModal) closeEditTransactionModal();
             else if (state.finTrashModal) closeFinTrash();
@@ -37623,6 +38102,9 @@ Email: _____________________              Email: _____________________
         setTeamModalField,
         saveTeamModal,
         setTeamSeg,
+        setTeamView,
+        pickTeamDay,
+        shiftTeamDays,
         deleteTeamFromModal,
         updateCompanyTeamMember,
         deleteCompanyTeamMember,
@@ -37630,7 +38112,14 @@ Email: _____________________              Email: _____________________
         exportData,
         exportMonthlyReport,
         printInvoice,
-        sendDebtReminder,
+        homeGo,
+        toggleHomeActs,
+        toggleHomeStats,
+        openClientMsg,
+        closeClientMsg,
+        setClientMsg,
+        sendClientMsg,
+        clientMsgAddContact,
         importData,
         _importSummary,
         _importKeepKeys: () => IMPORT_KEEP_IF_ABSENT.slice(),
@@ -38144,6 +38633,7 @@ Email: _____________________              Email: _____________________
         openSearch,
         closeSearch,
         runSearch,
+        searchKey,
         // Как и setTab: выбрал категорию — лист закрывается сам, иначе на телефоне
         // он остаётся поверх результата, ради которого его и открывали.
         setPackageTier,

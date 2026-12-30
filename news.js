@@ -9,6 +9,9 @@
 
   const app = () => window.app || {};
   const NEWS = [
+    { id: "remind-2026-12", date: "2026-12-30", text: "Напоминание об оплате уходит клиенту: готовый текст в один клик",
+      label: "Открыть список должников",
+      open: () => { app().setGFinSubTab?.("receivables"); app().go?.("global-finances"); } },
     { id: "team-2026-12", date: "2026-12-30", text: "Новое в «Команде»: кто чем занят и сколько кому выплатить",
       label: "Открыть «Команду»",
       open: () => app().go?.("company-team") },

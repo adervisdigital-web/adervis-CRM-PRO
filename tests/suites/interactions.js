@@ -5508,19 +5508,25 @@ module.exports = async function ({ browser, baseUrl, test }) {
       await p.evaluate(() => window.app.go("home"));
       await p.waitForTimeout(700);
       const r = await p.evaluate(() => ({
-        чипы: [...document.querySelectorAll(".db-today-chip")].map((x) => x.textContent.replace(/\s+/g, " ").trim()),
+        дела: [...document.querySelectorAll(".todo-row")].map((x) => x.textContent.replace(/\s+/g, " ").trim()),
         приветствие: (document.querySelector(".db-greeting") || {}).textContent || "",
       }));
       assert(/^(Доброе утро|Добрый день|Добрый вечер|Доброй ночи),/.test(r.приветствие.trim()),
         "приветствие не по времени суток: " + r.приветствие);
-      assert(r.чипы.some((x) => /Сдача сегодня: Свадьба, Пермь/.test(x)), "нет сдачи на сегодня: " + JSON.stringify(r.чипы));
-      assert(r.чипы.some((x) => /^1 задача на сегодня/.test(x)),
-        "задачи на сегодня посчитаны не как в разделе «Задачи» (готовая и задача закрытой сделки не в счёт): " + JSON.stringify(r.чипы));
-      assert(r.чипы.some((x) => /Просрочено: 1/.test(x)), "нет просрочки: " + JSON.stringify(r.чипы));
+      assert(r.дела.some((x) => /Свадьба, Пермь.*Сдача сегодня/.test(x)), "нет сдачи на сегодня: " + JSON.stringify(r.дела));
+      assertEqual(r.дела.filter((x) => /Задача на сегодня/.test(x)).length, 1,
+        "задачи на сегодня не как в разделе «Задачи» (готовая и задача закрытой сделки не в счёт): " + JSON.stringify(r.дела));
+      assert(r.дела.some((x) => /Забрать технику.*Задача просрочена на 2 дня/.test(x)), "нет просрочки: " + JSON.stringify(r.дела));
+      assert(/Сдача сегодня/.test(r.дела[0]), "первой стоит не сдача: " + r.дела[0]);
 
-      // Чип сдачи ведёт в саму сделку.
+      // Задачу закрывают прямо отсюда, и строка уходит.
+      await p.evaluate(() => [...document.querySelectorAll(".todo-row")].find((x) => /Забрать технику/.test(x.textContent)).querySelector(".todo-btn").click());
+      await p.waitForTimeout(400);
+      assert(!(await p.evaluate(() => [...document.querySelectorAll(".todo-row")].some((x) => /Забрать технику/.test(x.textContent)))), "сделанная задача осталась в списке");
+
+      // Строка сдачи ведёт в саму сделку.
       // Смотрим экран, а не localStorage: save() пишет туда с задержкой.
-      await p.click(".db-today-chip.is-deadline");
+      await p.click(".todo-row:first-child .todo-main");
       await p.waitForTimeout(600);
       const куда = await p.evaluate(() => {
         const root = document.getElementById("appContent");
@@ -5529,8 +5535,8 @@ module.exports = async function ({ browser, baseUrl, test }) {
         const открыта = root.querySelector(".deal-rail .deal-switcher-item.active .deal-switcher-item-name");
         return { вид: root.dataset.view, открыта: открыта ? открыта.textContent.trim() : "" };
       });
-      assertEqual(куда.вид, "deal", "чип «Сдача сегодня» не открыл сделку");
-      assertEqual(куда.открыта, "Свадьба, Пермь", "чип «Сдача сегодня» открыл не ту сделку");
+      assertEqual(куда.вид, "deal", "строка «Сдача сегодня» не открыла сделку");
+      assertEqual(куда.открыта, "Свадьба, Пермь", "строка «Сдача сегодня» открыла не ту сделку");
     } finally {
       await ctx.close();
     }
@@ -6380,6 +6386,146 @@ module.exports = async function ({ browser, baseUrl, test }) {
     assert(jump, "в выдаче не оказалось пакета, хотя SDE-пакет существует");
     assert(/SDE/i.test(jump.query), "раздел открылся без запроса — искать придётся заново: " + JSON.stringify(jump));
     assertEqual(jump.cards, 1, "после перехода показан не один найденный пакет, а " + jump.cards);
+  });
+
+  await test("поиск: недавние сделки, команды по словам, стрелки и Enter, телефон цифрами", async () => {
+    await dismissStaleDialog(page);
+    const { ctx, p } = await bootWithState(`
+      const d = (id, name) => ({ id, name, client: "Клиника «Вита»", clientId: "cv", total: 1000, paid: 0, crmStatus: "Лид", deadline: "", createdAt: "2026-01-01", updatedAt: "2026-01-01",
+        snapshot: { project: { name, crmStatus: "Лид" }, selected: {}, payments: [], expenses: [], tasks: [] } });
+      st.clients = [{ id: "cv", name: "Клиника «Вита»", phone: "+7 912 345-67-89", contactPerson: "Анна Сергеева" }];
+      st.savedProjects = [d("s1", "Первый ролик"), d("s2", "Второй ролик"), d("s3", "Третий ролик")];
+      st.activeProjectId = ""; st.view = "home";
+    `, { width: 1300, height: 900 });
+    try {
+      const type = async (v) => {
+        await p.evaluate((x) => { const i = document.getElementById("searchInput"); i.value = x; i.dispatchEvent(new Event("input", { bubbles: true })); }, v);
+        await p.waitForTimeout(300);
+        return p.evaluate(() => [...document.querySelectorAll(".search-result-name")].map((x) => x.textContent.trim()));
+      };
+      await p.evaluate(() => { window.app.openDeal("s2"); window.app.go("home"); window.app.openSearch(); });
+      await p.waitForTimeout(300);
+      const пусто = await p.evaluate(() => [...document.querySelectorAll(".search-result-name")].map((x) => x.textContent.trim()));
+      assertEqual(пусто[0], "Второй ролик", "первой стоит не последняя открытая сделка: " + JSON.stringify(пусто));
+      assert(пусто.includes("Новая сделка") && пусто.includes("Записать поступление"), "нет быстрых действий: " + JSON.stringify(пусто));
+
+      assert((await type("долг")).includes("Кто должен"), "по слову «долг» не нашлась «Задолженность»");
+      assert((await type("8 (912) 345")).includes("Клиника «Вита»"), "телефон с восьмёркой не находит клиента");
+      assert((await type("анна серг")).includes("Клиника «Вита»"), "клиент не находится по контактному лицу");
+
+      // Ввод и сразу Enter: открывается то, что набрали, а не то, что было на экране.
+      await p.evaluate(() => { document.getElementById("searchInput").value = ""; });
+      await p.type("#searchInput", "Третий");
+      await p.keyboard.press("Enter");
+      await p.waitForTimeout(500);
+      const r1 = await p.evaluate(() => ({ окно: document.getElementById("searchModal").style.display, вид: document.getElementById("appContent").dataset.view,
+        сделка: (document.querySelector(".deal-rail .deal-switcher-item.active .deal-switcher-item-name") || {}).textContent }));
+      assertEqual(r1.окно, "none", "поиск не закрылся");
+      assertEqual((r1.сделка || "").trim(), "Третий ролик", "Enter открыл не ту сделку");
+
+      await p.evaluate(() => window.app.openSearch());
+      await p.waitForTimeout(200);
+      await type("ролик");
+      const до = await p.evaluate(() => document.querySelector(".search-result.is-active .search-result-name").textContent);
+      await p.keyboard.press("ArrowDown");
+      const после = await p.evaluate(() => ({ имя: document.querySelector(".search-result.is-active .search-result-name").textContent, связь: document.getElementById("searchInput").getAttribute("aria-activedescendant") }));
+      assert(до !== после.имя, "стрелка вниз не сдвинула выбор");
+      assertEqual(после.связь, "searchOpt1", "поле не говорит скринридеру, какая строка выбрана");
+      await type("вита");
+      await p.evaluate(() => [...document.querySelectorAll(".search-result")].find((x) => /openClientDetail/.test(x.getAttribute("onclick"))).click());
+      await p.waitForTimeout(400);
+      assert(await p.evaluate(() => /Клиника «Вита»/.test((document.querySelector(".client-hero h1") || {}).textContent || "")), "клиент из поиска открыл список, а не свою страницу");
+    } finally { await ctx.close(); }
+  });
+
+  await test("напоминание об оплате уходит клиенту, остаётся в истории и на три дня убирает дело с главной", async () => {
+    /* Кнопка «Напомнить об оплате» слала сообщение в Telegram самой студии, клиент
+       его не видел (30.12.2026). */
+    await dismissStaleDialog(page);
+    const { ctx, p } = await bootWithState(`
+      const d = (id, name, crmStatus, total, paid, terms) => ({ id, name, client: "Завод", clientId: "cz", total, paid, debt: total - paid, crmStatus, deadline: "", createdAt: "2026-01-01", updatedAt: "2026-01-01",
+        snapshot: { project: { name, crmStatus, total, paymentTerms: terms || "" }, selected: {}, payments: [], expenses: [], tasks: [] } });
+      st.clients = [{ id: "cz", name: "Завод", phone: "+7 912 345-67-89", contactPerson: "Игорь Петрович", social: "@zavod_perm" }];
+      st.savedProjects = [d("r1", "Отчётный ролик", "Сдано", 100000, 40000), d("r2", "Рилсы", "Договор", 80000, 0, "50% предоплата, 50% после сдачи"), d("r3", "Идея", "Лид", 50000, 0), d("r4", "Закрыт", "Завершённые", 9000, 0)];
+      st.activeProjectId = ""; st.payments = []; st.expenses = []; st.view = "home"; st.gFinSubTab = "receivables";
+      st.company = Object.assign({}, st.company, { payMethod: "link", payLink: "https://pay.example/1" });
+    `, { width: 1300, height: 900 });
+    try {
+      await p.evaluate(() => { window.__urls = []; window.open = (u) => { window.__urls.push(u); return null; }; window.app.go("home"); });
+      await p.waitForTimeout(500);
+      const есть = () => p.evaluate(() => [...document.querySelectorAll(".todo-row")].some((x) => /Отчётный ролик/.test(x.textContent)));
+      assert(await есть(), "сданная сделка с долгом не попала в дела на сегодня");
+
+      await p.evaluate(() => window.app.go("global-finances"));
+      await p.waitForTimeout(700);
+      const списки = await p.evaluate(() => [...document.querySelectorAll(".debt-group")].map((g) => [g.querySelector("h2").textContent, [...g.querySelectorAll(".debt-name")].map((x) => x.textContent), g.querySelectorAll(".debt-act").length]));
+      assertEqual(JSON.stringify(списки), JSON.stringify([["Пора получить", ["Отчётный ролик"], 1], ["В работе", ["Рилсы"], 1], ["Ещё не согласованы", ["Идея"], 0]]), "должники разложены не так");
+
+      await p.click(".debt-group.is-due .debt-act");
+      await p.waitForTimeout(300);
+      const текст = await p.inputValue("#clientMsgText");
+      assert(/^Здравствуйте, Игорь Петрович!/.test(текст), "нет обращения по имени: " + текст);
+      assert(/60\s000/.test(текст) && /Отчётный ролик/.test(текст) && /https:\/\/pay\.example\/1/.test(текст), "в тексте нет суммы, сделки или ссылки: " + текст);
+      assert(!/—/.test(текст), "в тексте клиенту длинное тире");
+      await p.evaluate(() => window.app.setClientMsg("tone", "firm"));
+      await p.waitForTimeout(200);
+      assert((await p.inputValue("#clientMsgText")) !== текст, "тон не меняет текст");
+
+      await p.fill("#clientMsgText", "Свой текст & ссылка");
+      await p.click(".cmsg-send .btn.primary");
+      await p.waitForTimeout(500);
+      const r = await p.evaluate(() => ({ url: window.__urls[0], окно: !!document.querySelector(".cmsg"), строка: document.querySelector(".debt-group.is-due .debt-sub").textContent }));
+      assert(/^https:\/\/t\.me\/zavod_perm\?text=/.test(r.url) && decodeURIComponent(r.url.split("text=")[1]) === "Свой текст & ссылка", "открылась не та переписка: " + r.url);
+      assert(!r.окно, "окно не закрылось");
+      assert(/напоминали сегодня/.test(r.строка), "в списке нет отметки: " + r.строка);
+      await p.evaluate(() => window.app.go("home"));
+      await p.waitForTimeout(400);
+      assert(!(await есть()), "после напоминания дело сразу вернулось на главную");
+
+      const копия = await p.evaluate(() => { window.app.duplicateSavedProject("r1"); return new Promise((ok) => setTimeout(() => { const s = JSON.parse(localStorage.getItem("adervis_pro_381_state")).savedProjects; ok(s.filter((x) => /Отчётный/.test(x.name)).map((x) => !!x.debtRemindedAt)); }, 1500)); });
+      assertEqual(копия.filter(Boolean).length + "/" + копия.length, "1/2", "копия сделки унаследовала отметку о напоминании: " + JSON.stringify(копия));
+
+      // Предоплата: размер из условий сделки, по кнопке можно просить всю сумму.
+      await p.evaluate(() => window.app.openClientMsg("r2"));
+      await p.waitForTimeout(200);
+      assert(/предоплата 40\s000/.test(await p.inputValue("#clientMsgText")), "предоплата не из условий сделки: " + await p.inputValue("#clientMsgText"));
+      await p.evaluate(() => window.app.setClientMsg("part", "rest"));
+      await p.waitForTimeout(200);
+      assert(/80\s000/.test(await p.inputValue("#clientMsgText")), "вся сумма не подставилась");
+      await p.keyboard.press("Escape");
+      await p.waitForTimeout(200);
+      assert(!(await p.evaluate(() => !!document.querySelector(".cmsg"))), "Esc не закрыл окно");
+      await p.evaluate(() => { window.app.openDeal("r1"); window.app.setDealView("activity"); });
+      await p.waitForTimeout(500);
+      assert(await p.evaluate(() => /Напомнили клиенту об оплате/.test(document.getElementById("appContent").textContent)), "в истории сделки нет напоминания");
+    } finally { await ctx.close(); }
+  });
+
+  await test("«Команда» по дням: клетка раскрывает дела, занятого человека видно в смете", async () => {
+    await dismissStaleDialog(page);
+    const день = (n) => { const t2 = new Date(); t2.setDate(t2.getDate() + n); const z = (x) => String(x).padStart(2, "0"); return `${t2.getFullYear()}-${z(t2.getMonth() + 1)}-${z(t2.getDate())}`; };
+    const { ctx, p } = await bootWithState(`
+      st.companyTeam = [{ id: "m1", name: "Илья Морозов", role: "Оператор", rate: 1000 }, { id: "m2", name: "Юля Орлова", role: "Продюсер", rate: 1000 }];
+      const key = Object.keys(st.selected || {})[0];
+      const line = key ? JSON.parse(JSON.stringify(st.selected[key])) : null;
+      const mk = (id, name, date) => ({ id, name, client: "", total: 1000, paid: 0, crmStatus: "В работе", deadline: "", createdAt: "2026-01-01", updatedAt: "2026-01-01",
+        snapshot: { project: { name, crmStatus: "В работе" }, selected: line ? { [key]: Object.assign({}, line, { assigneeId: "m1", date, workDates: [], optional: false }) } : {}, payments: [], expenses: [], tasks: [], team: [] } });
+      st.savedProjects = [mk("w1", "Свадьба", "${день(3)}"), mk("w2", "Клип", "${день(3)}")];
+      st.globalTasks = [{ id: "g1", title: "Созвон", status: "Новая", assignee: "Юля Орлова", deadline: "${день(2)}" }];
+      st.activeProjectId = ""; st.selected = {}; st.tasks = []; st.team = []; st.view = "company-team"; st.teamView = "days";
+    `, { width: 1300, height: 900 });
+    try {
+      await p.evaluate(() => window.app.go("company-team"));
+      await p.waitForTimeout(500);
+      const r = await p.evaluate(() => [...document.querySelectorAll(".tdays-row:not(.is-head)")].map((x) => [x.querySelector("b").textContent, [...x.querySelectorAll(".tday-btn")].map((y) => y.textContent + (y.classList.contains("is-clash") ? "!" : ""))]));
+      assertEqual(JSON.stringify(r), JSON.stringify([["Илья Морозов", ["2!"]], ["Юля Орлова", ["1"]]]), "занятость по дням посчитана не так");
+      await p.click(".tday-btn.is-clash");
+      await p.waitForTimeout(250);
+      assertEqual(await p.evaluate(() => [...document.querySelectorAll(".tdays-pick .tdays-deal")].map((x) => x.textContent).sort().join(",")), "Клип,Свадьба", "в клетке не те сделки");
+      await p.evaluate(() => { window.app.openDeal("w1"); window.app.setDealView("estimate"); window.app.expandAllEstimate(); });
+      await p.waitForTimeout(500);
+      assert(await p.evaluate(() => /уже занят: «Клип»/.test((document.querySelector(".line-clash") || {}).textContent || "")), "в смете нет подсказки, что человек занят");
+    } finally { await ctx.close(); }
   });
 
   await test("«Команда»: поиск и порции — карточка участника это форма, а не строка", async () => {
