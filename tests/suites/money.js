@@ -975,7 +975,7 @@ module.exports = async function ({ browser, baseUrl, test }) {
   // что. Понять, откуда взялась сумма, было нельзя.
   await test("карточка позиции показывает поля только выбранного способа оплаты", async () => {
     const { context: c2, page: p2 } = await bootLocal(browser, baseUrl, { seedDemo: true });
-    await p2.evaluate(() => { window.app.go("deal"); });
+    await p2.evaluate(() => { window.app.go("deal"); window.app.expandAllEstimate(); });
     await p2.waitForTimeout(400);
 
     const labels = () =>
@@ -1120,7 +1120,7 @@ module.exports = async function ({ browser, baseUrl, test }) {
       const el = document.getElementById("appContent");
       return el && el.innerHTML.trim().length > 0;
     }, { timeout: 20000 });
-    await p.evaluate(() => window.app.go("estimate"));
+    await p.evaluate(() => { window.app.go("estimate"); window.app.expandAllEstimate(); });
     await p.waitForTimeout(400);
 
     const read = () => p.evaluate(() => ({
@@ -2106,6 +2106,8 @@ module.exports = async function ({ browser, baseUrl, test }) {
     assertEqual(await плашка(), null, "плашка осталась после разворота — второе нажатие задвоит позиции");
 
     // Цены обязаны доехать без изменений: это и есть смысл всей затеи.
+    await p.evaluate(() => window.app.expandAllEstimate());
+    await p.waitForTimeout(300);
     const цены = await p.evaluate(() => [...document.querySelectorAll("input[data-scope='line'][data-key='price']")]
       .map(i => Number(i.value)).filter(n => n > 0));
     assertEqual(цены.length, ПОЗИЦИИ.length, "в смете не столько строк, сколько прислал бот: " + JSON.stringify(цены));
@@ -2490,6 +2492,7 @@ module.exports = async function ({ browser, baseUrl, test }) {
     // Себестоимость строк ДО простановки — граница «старое не трогаем».
     const костыДо = await p.evaluate(() => {
       window.app.go("deal");
+      window.app.expandAllEstimate();
       return null;
     });
     await p.waitForTimeout(400);
@@ -2522,7 +2525,7 @@ module.exports = async function ({ browser, baseUrl, test }) {
       return m[1];
     });
     assert(добавленный, "не нашлось позиции, которую можно добавить в смету");
-    await p.evaluate(() => window.app.go("deal"));
+    await p.evaluate(() => { window.app.go("deal"); window.app.expandAllEstimate(); });
     await p.waitForTimeout(500);
 
     const пара = await p.evaluate((id) => {
@@ -2552,7 +2555,7 @@ module.exports = async function ({ browser, baseUrl, test }) {
     }, добавленный);
     await p.waitForTimeout(400);
     await p.evaluate((id) => window.app.catalogAddOne(id), добавленный);
-    await p.evaluate(() => window.app.go("deal"));
+    await p.evaluate(() => { window.app.go("deal"); window.app.expandAllEstimate(); });
     await p.waitForTimeout(500);
     const послеОтмены = await p.evaluate((id) => {
       const c = document.querySelector(`input[data-scope='line'][data-key='cost'][data-id='${id}']`);

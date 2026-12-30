@@ -1489,7 +1489,9 @@ module.exports = async function ({ browser, baseUrl, test, shotDir }) {
         const item = document.querySelector(".estimate-stage article.item.is-collapsed");
         if (!item) return null;
         const q = item.querySelector(".line-quick");
-        const n = item.querySelector(".line-name-input").getBoundingClientRect();
+        // Кнопка с названием нажимается на 44px и заходит под вторую строку: мерим сам текст.
+        const rg = document.createRange(); rg.selectNodeContents(item.querySelector(".line-name-input"));
+        const n = { bottom: rg.getBoundingClientRect().bottom, width: item.querySelector(".line-name-input").getBoundingClientRect().width };
         const p = item.querySelector(".price-editor .price").getBoundingClientRect();
         const d = item.querySelector(".line-date-meta");
         const dr = d ? d.getBoundingClientRect() : null;
@@ -2504,7 +2506,8 @@ module.exports = async function ({ browser, baseUrl, test, shotDir }) {
       await page.waitForTimeout(700);
       const r = await page.evaluate(() => ({
         focus: document.activeElement && document.activeElement.id,
-        names: [...document.querySelectorAll("article.item .line-name-input")].map((i) => i.value),
+        // свёрнутая строка — кнопка с названием, раскрытая — поле
+        names: [...document.querySelectorAll("article.item .line-name-input")].map((i) => i.value || i.textContent.trim()),
         note: (document.querySelector(".est-search-note") || {}).textContent || "",
       }));
       assertEqual(r.focus, "estSearch", "поиск перерисовал экран и увёл фокус из поля");

@@ -250,6 +250,13 @@ class Suite {
     // теста: весь interactions идёт минуты. Годится для тестов со СВОИМ контекстом
     // (bootLocal внутри); тесты общей страницы зависят от соседей перед ними.
     if (process.env.TESTS_ONLY && !name.includes(process.env.TESTS_ONLY)) return;
+    // TESTS_RANGE=1-60 — тесты набора с первого по шестидесятый. Большие наборы
+    // (responsive, interactions) так идут частями параллельно, а не по пять минут подряд.
+    this.n = (this.n || 0) + 1;
+    if (process.env.TESTS_RANGE) {
+      const [from, to] = process.env.TESTS_RANGE.split("-").map(Number);
+      if (this.n < from || this.n > (to || Infinity)) return;
+    }
     const t0 = Date.now();
     try {
       await fn();

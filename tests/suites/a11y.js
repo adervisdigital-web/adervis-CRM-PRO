@@ -644,7 +644,7 @@ module.exports = async function ({ browser, baseUrl, test }) {
     let stops = 0;
     try {
       for (const v of VIEWS) {
-        await own.page.evaluate((view) => { window.app.go(view); window.scrollTo(0, 0); document.body.focus(); }, v);
+        await own.page.evaluate((view) => { window.app.go(view); if (view === "estimate") window.app.expandAllEstimate(); window.scrollTo(0, 0); document.body.focus(); }, v);
         await own.page.waitForTimeout(280);
         // С 30.09.2026 разделы появляются волной (~0,9 с): карточки в эти доли
         // секунды прозрачны. Мерим в покое — невидимость здесь про устройство

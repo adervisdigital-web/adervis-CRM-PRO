@@ -507,6 +507,13 @@
                   opacity var(--dur-2) var(--ease-out);
     }
 
+    .sidebar-nav-item > .sidebar-badge {
+      flex: 0 0 auto; margin-left: auto; min-width: 20px; padding: 1px 6px; border-radius: var(--r-pill); text-align: center;
+      font-size: 11.5px; font-weight: 650; line-height: 1.5; font-variant-numeric: tabular-nums; color: var(--muted); background: var(--panel2);
+    }
+    .sidebar-nav-item > .sidebar-badge.is-hot { color: var(--text-danger); background: color-mix(in srgb, var(--red) 16%, transparent); }
+    .sidebar-nav-item.active > .sidebar-badge:not(.is-hot) { color: inherit; background: rgb(var(--primary-rgb) / .16); }
+
     /* ── Collapsed sidebar ─────────────────────────────── */
     .app-sidebar.collapsed { width: 64px; flex: 0 0 64px; }
 
@@ -1645,12 +1652,15 @@
     .catalog-search-wrap {
       position: relative;
       flex: 1 1 240px;
-      max-width: 360px;
+      /* Поле компактное, пока в строке есть место; когда выбор переносится ниже
+         (колонка уже 640px), занимает строку целиком: дыра справа выглядела обрывом. */
+      max-width: max(360px, (640px - 100%) * 999);
       min-width: 200px;
       display: flex;
       align-items: center;
     }
-    .catalog-toolbar-tools { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+    .catalog-toolbar-tools { display: flex; align-items: center; gap: 8px; margin-left: auto; flex: 0 1 max(420px, (640px - 100%) * 999); max-width: 100%; justify-content: flex-end; }
+    .catalog-toolbar-tools > :not(.catalog-view-switch) { flex: 1 1 130px; }
     .catalog-toolbar .catalog-view-switch { margin: 0; }
     /* Подсказка «/» внутри поля — пока поле пустое и не в фокусе; на касании
        клавиатуры нет, и подсказка там не нужна. */
@@ -1711,7 +1721,7 @@
            и тени карточек, проезжающих под ней */
         box-shadow: 0 0 0 6px var(--panel);
       }
-      .catalog-block-head { top: 128px; }
+      .catalog-block-head { top: var(--cat-bar, 128px); }
       .catalog-found-count.is-dup,
       .catalog-section-head.is-dup-head { display: none; }
     }
@@ -2279,7 +2289,7 @@
 
     /* ── Карточка клиента (app.js renderClients, плитка) — компактная:
        кружок с инициалами, имя и компания, внизу сделки, деньги, контакты. */
-    .grid.clients-grid { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+    .grid.three.clients-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 10px; }
     .clients-grid .client-card { padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
     /* Строкой и на телефоне: общее мобильное правило ставит .line-head в
        столбец, и кружок уезжал над именем (карточка 150–210px). */
@@ -2331,6 +2341,68 @@
       .client-contact::after { content: ""; position: absolute; inset: -8px; }
       .client-deals-link::after { content: ""; position: absolute; inset: -11px -4px; }
     }
+    /* ── Команда: карточка человека (сборка 511) ── */
+    .team-person { cursor: pointer; }
+    .card-name-btn {
+      display: block; max-width: 100%; padding: 0; border: 0; background: none; color: inherit;
+      font: inherit; text-align: left; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .team-over { margin-left: 6px; font-style: normal; font-size: 11px; font-weight: 650; color: var(--text-danger); }
+    .team-person .client-card-nums { grid-template-columns: 1fr 1fr 1fr; margin-top: 0; }
+    /* Люди справочника кнопками: нажал и человек в сделке. */
+    .team-add { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 16px; }
+    .team-add-lbl { font-size: 13px; color: var(--muted); }
+    .team-add-btn {
+      display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 4px 14px 4px 4px;
+      border: 1px solid var(--line); border-radius: var(--r-pill); background: var(--panel2); color: var(--text); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+      transition: border-color var(--dur-1), background-color var(--dur-1);
+    }
+    .team-add-btn .client-avatar { flex-basis: 26px; width: 26px; height: 26px; font-size: 10.5px; }
+    .team-add-btn.is-new { padding-left: 12px; border-style: dashed; background: none; color: var(--primary-text); }
+    @media (hover: hover) { .team-add-btn:hover { border-color: rgb(var(--primary-rgb) / .55); background: rgb(var(--primary-rgb) / .08); } }
+    @media (hover: none) and (pointer: coarse) { .team-add-btn { min-height: 44px; } .team-add-lbl { display: none; } }
+    /* Человек в сделке — строка с выплатой. */
+    .team-rows { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; }
+    .team-row {
+      position: relative; overflow: hidden; display: grid; align-items: center; gap: 12px 18px; padding: 14px 16px;
+      grid-template-columns: minmax(190px, 1.1fr) minmax(0, 2.1fr) minmax(150px, 1fr) auto;
+      border: 1px solid var(--line); border-radius: var(--r-xl); background: var(--panel2);
+    }
+    .team-row-who { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .team-row-legacy { display: grid; gap: 6px; min-width: 0; flex: 1; }
+    .team-row-money { display: grid; grid-template-columns: minmax(96px, 1fr) minmax(96px, 1fr) minmax(170px, 1.5fr); gap: 10px; align-items: end; min-width: 0; }
+    .team-row-f { display: flex; flex-direction: column; gap: 4px; min-width: 0; margin: 0; }
+    .team-row-f small { font-size: 12px; font-weight: 500; color: var(--muted); }
+    .team-row-f input { width: 100%; min-height: 36px; padding: 6px 10px; font-variant-numeric: tabular-nums; }
+    .team-row-state { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+    .team-row-left { font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .team-row-left.is-part { color: var(--text-warning); }
+    .team-row-left.is-ok { display: inline-flex; align-items: center; gap: 5px; color: var(--text-success); }
+    .team-row-quick { display: flex; gap: 6px; }
+    .team-row-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--line); }
+    .team-row-bar i { display: block; height: 100%; background: var(--green); transition: width var(--dur-3) var(--ease-out); }
+    @media (max-width: 1240px) {
+      .team-row { grid-template-columns: minmax(0, 1fr) auto; }
+      .team-row-money, .team-row-note { grid-column: 1 / -1; }
+      .team-row-del { grid-column: 2; grid-row: 1; }
+    }
+    @media (max-width: 560px) {
+      .team-row { padding: 14px; }
+      .team-row-money { grid-template-columns: 1fr 1fr; }
+      .team-row-state { grid-column: 1 / -1; flex-direction: row; align-items: center; justify-content: space-between; }
+      .team-row-del { width: 44px; height: 44px; }
+    }
+    .team-deals { display: flex; flex-direction: column; gap: 2px; padding-top: 8px; margin-top: 0; border-top: 1px solid var(--line); }
+    .team-deal {
+      display: flex; align-items: center; gap: 8px; min-width: 0; margin: 0 -6px; padding: 5px 6px;
+      border: 0; border-radius: var(--r-sm); background: none; color: var(--text); font: inherit; font-size: 12.5px; text-align: left; cursor: pointer;
+    }
+    .team-deal span { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .team-deal time { flex: 0 0 auto; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .team-deal time.is-late { color: var(--text-danger); }
+    .team-more, .team-free { padding: 5px 0; font-size: 12.5px; color: var(--muted); }
+    @media (hover: hover) { .team-deal:hover { background: rgb(var(--primary-rgb) / .1); color: var(--primary-text); } }
+    @media (hover: none) and (pointer: coarse) { .team-deal { min-height: 40px; } }
     .client-card-note { margin: 0; font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     /* Доля оплаты — только у должника (app.js): тонкая дорожка, фон-подсказка. */
     .client-pay-track {
@@ -5653,8 +5725,8 @@
 
     /* Тот же приём для рядов-счётчиков на общей сетке (.grid three): плитка с
        одним числом не должна занимать треть страницы. */
-    .grid.three.tiles-compact { grid-template-columns: repeat(3, minmax(0, 240px)); justify-content: start; }
-    @media (max-width: 820px) { .grid.three.tiles-compact { grid-template-columns: repeat(3, 1fr); } }
+    .grid.three.tiles-compact { grid-template-columns: repeat(3, minmax(0, 240px)); justify-content: start; gap: 0; width: fit-content; max-width: 100%; border: 1px solid var(--line); border-radius: var(--r-xl); background: var(--panel2); overflow: hidden; }
+    @media (max-width: 820px) { .grid.three.tiles-compact { grid-template-columns: repeat(3, 1fr); width: auto; } .tiles-compact .stat-ic { display: none; } .tiles-compact .fin-card { padding: 12px; } }
     /* Плитка: значок в плашке своего тона, подпись и число. Тон приходит
        модификатором только когда число не ноль (app.js renderGlobalTasks). */
     .gtask-stat {
@@ -6015,13 +6087,7 @@
       display: flex; align-items: center; gap: 12px;
       flex: 0 0 auto; margin-left: auto;
     }
-    .stage-color-bar {
-      width: 5px;
-      border-radius: var(--r-pill);
-      align-self: stretch;
-      min-height: 32px;
-      flex: 0 0 auto;
-    }
+    .stage-h2-dot { width: 8px; height: 8px; border-radius: var(--r-pill); background: currentColor; }
     .stage-header h2 {
       margin: 0; font-size: 18px; letter-spacing: -.02em;
       display: flex; align-items: center; gap: 8px;
@@ -6639,7 +6705,8 @@
     }
     .deal-switcher-btn-caption {
       font-size: 11px; font-weight: 600; color: var(--muted);
-      line-height: 1.1; letter-spacing: .02em;
+      line-height: 1.25; letter-spacing: .02em;
+      max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
     }
     .deal-switcher-btn-label {
       overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
@@ -6647,9 +6714,10 @@
     }
     .deal-switcher-chevron {
       flex: 0 0 auto; font-size: 12px; color: var(--muted);
+      display: inline-flex; transform: rotate(90deg);
       transition: transform var(--dur-1);
     }
-    .deal-switcher-chevron.open { transform: rotate(180deg); }
+    .deal-switcher-chevron.open { transform: rotate(-90deg); }
     .deal-switcher-backdrop {
       position: fixed; inset: 0; z-index: var(--z-modal);
       background: rgba(8,9,16,.45);
@@ -6923,12 +6991,11 @@
     }
     .cal-nav2-today {
       padding: 7px 14px; border-radius: var(--r-md); font-size: 13px; font-weight: 600;
-      background: var(--primary);
-      border: none; color: var(--on-color); cursor: pointer; transition: background var(--dur-1); white-space: nowrap;
+      background: rgb(var(--primary-rgb) / .1);
+      border: 1px solid rgb(var(--primary-rgb) / .35); color: var(--primary-text); cursor: pointer; transition: border-color var(--dur-1); white-space: nowrap;
       flex-shrink: 0;
     }
-    .cal-nav2-today:hover { background: var(--primary2); }
-    .cal-nav2-today:hover { opacity: .88; }
+    .cal-nav2-today:hover { border-color: rgb(var(--primary-rgb) / .6); }
     @media (max-width: 768px) {
       .cal-nav2 { padding: 7px 8px; gap: 6px; }
       .cal-nav2-center { gap: 4px; }
@@ -7233,14 +7300,20 @@
     }
     .kp-row-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex-shrink: 0; }
     .kp-row-dot.green { background: var(--green); }
-    /* Сделка без КП: этап полоской слева, как на доске сделок; название этапа в его цвет,
-       подмешанный к тексту — жёлтый «Согласование» читается и на светлой теме. */
-    .kp-row--deal {
-      background: linear-gradient(to right, var(--status-color, var(--line)) 0 3px, transparent 3px 100%), var(--panel);
-      /* без no-repeat картинка фона повторялась под правой рамкой — полоска была и справа */
-      background-repeat: no-repeat; background-origin: border-box;
-      padding-left: 15px;
-    }
+    /* Сделка без КП: два списка, «пора» и «уже дальше» (сборка 511). */
+    .kp-drafts { margin-top: 22px; }
+    .kp-drafts-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+    .kp-drafts-head h2 { margin: 0; font-size: 16px; }
+    .kp-drafts-head span { font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .kp-late { margin-top: 14px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--panel2); }
+    .kp-late > summary { display: flex; align-items: center; gap: 10px; padding: 12px 14px; cursor: pointer; list-style: none; border-radius: var(--r-lg); font-size: 13px; }
+    .kp-late > summary::-webkit-details-marker { display: none; }
+    .kp-late > summary svg { flex: 0 0 auto; color: var(--muted); transition: transform var(--dur-1); }
+    .kp-late[open] > summary svg { transform: rotate(90deg); }
+    .kp-late-title { flex: 1 1 auto; min-width: 0; font-weight: 650; }
+    .kp-late-n { flex: 0 0 auto; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .kp-late > .kp-list { padding: 0 10px 10px; }
+    .kp-row-sum.is-none { font-weight: 500; color: var(--muted); }
     .kp-row-stage { color: color-mix(in srgb, var(--status-color, var(--muted)) 72%, var(--text)); font-weight: 650; }
     .kp-row-main { flex: 1; min-width: 0; }
     .kp-row-name { font-weight: 700; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -7291,6 +7364,11 @@
       /* Строки «Без отправленного КП» несут обычную кнопку вместо ряда иконок —
          без своего order она по умолчанию уезжала выше названия сделки. */
       .kp-row > .btn { order: 3; margin-left: auto; }
+      .kp-row--deal .kp-row-sum { min-width: 0; text-align: left; }
+      .kp-row--deal > .icon-btn { order: 3; margin-left: auto; width: 44px; height: 44px; }
+      .kp-late .kp-row--deal { flex-wrap: nowrap; }
+      .kp-late .kp-row--deal .kp-row-main { flex: 1 1 auto; }
+      .kp-late .kp-row--deal .kp-row-sum { text-align: right; }
       /* Четыре действия подряд пальцем: 32px — промах через раз. Ряд ушёл на
          отдельную строку, место есть (4×44 + зазоры ≈ 194px из ~340 доступных),
          поэтому берём полные 44, а не 40: замер 24.09.2026 показал ровно 40px —
@@ -8057,8 +8135,8 @@
       container-type: inline-size;
       display: grid;
       grid-template-columns: repeat(30, 1fr);
-      gap: 12px;
       margin-bottom: 20px;
+      border: 1px solid var(--line); border-radius: var(--r-xl); background: var(--panel2); overflow: hidden;
     }
     .fin-summary-grid > * { grid-column: span 10; }
     .fin-summary-grid > :nth-child(4),
@@ -8070,8 +8148,12 @@
        Ниже 920px раскладка 3 + 2 остаётся: там пять узких плиток уже рвут
        суммы переносом, а разнобой ширин — меньшее зло, чем «1 742 100 ₽»
        в две строки. */
+    .fin-summary-grid.is-four { grid-template-columns: repeat(4, 1fr); }
+    .fin-summary-grid.is-four > .fin-card { grid-column: span 2; }
+    @container (min-width: 720px) { .fin-summary-grid.is-four > .fin-card { grid-column: span 1; } }
+    .fin-subtab-n { margin-left: 7px; padding: 1px 7px; border-radius: var(--r-pill); background: var(--panel2); font-size: 11.5px; font-weight: 650; color: var(--muted); font-variant-numeric: tabular-nums; }
     @container (min-width: 920px) {
-      .fin-summary-grid > *,
+      .fin-summary-grid:not(.is-four) > *,
       .fin-summary-grid > :nth-child(4),
       .fin-summary-grid > :nth-child(5) { grid-column: span 6; }
     }
@@ -8088,11 +8170,12 @@
       font-size: 12px; line-height: 1.5; color: var(--text);
     }
     .fin-linecost-note strong { font-variant-numeric: tabular-nums; }
+    /* Лента показателей: одна панель, плитки внутри разделены волоском. Тень вместо
+       рамки у плитки — см. .db-stat: по краям ленты лишних линий нет при любом переносе. */
     .fin-card {
-      padding: 16px;
-      border: 1px solid var(--line);
-      border-radius: var(--r-xl);
-      background: var(--panel2);
+      --stat-sep: -1px 0 0 var(--line), 0 -1px 0 var(--line);
+      min-width: 0; padding: 14px 16px;
+      box-shadow: var(--stat-sep);
     }
     /* Сумма слева, мини-график справа — тот же приём, что в плитках главной.
        График сжимается первым и пропадает на узкой карточке: число важнее формы. */
@@ -8120,9 +8203,16 @@
     }
 
     .fin-card h3 {
-      display: flex; align-items: center; gap: 6px;
+      display: flex; align-items: center; gap: 8px; min-width: 0;
       margin: 0 0 8px;
-      font-size: 11.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted);
+      font-size: 12.5px; font-weight: 600; line-height: 1.25; color: var(--muted);
+    }
+    /* Значок показателя: общий для всех лент (statIc в app.js). */
+    .stat-ic {
+      flex: 0 0 auto; width: 26px; height: 26px; border-radius: var(--r-sm);
+      display: inline-flex; align-items: center; justify-content: center;
+      background: color-mix(in srgb, var(--c, var(--primary)) 15%, transparent);
+      color: color-mix(in srgb, var(--c, var(--primary)) 62%, var(--text));
     }
     /* «план» — метка при заголовке, а не второй заголовок мелким кеглем. */
     .fin-tag {
@@ -8136,28 +8226,16 @@
     .fin-card .fin-amount { font-size: 22px; font-weight: 900; font-variant-numeric: tabular-nums; }
     .fin-card .fin-sub { font-variant-numeric: tabular-nums; }
     .fin-card .fin-sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
-    /* Смысл карточки показывает ПОЛОСА слева — тот же приём, что у этапов сметы
-       и у строк состава. Рамка вокруг всей карточки спорила с рамкой панели и
-       давала на экране три вида обводок сразу. */
-    .fin-card.income-card,
-    .fin-card.expense-card,
-    .fin-card.profit-card { position: relative; overflow: hidden; }
-    .fin-card.income-card::before,
-    .fin-card.expense-card::before,
-    .fin-card.profit-card::before {
-      content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 2px;
-    }
-    /* 55%, а не полный цвет: полоса метит карточку, а не кричит. Та же мера,
-       что у линии этапа в составе сметы. */
-    .fin-card.income-card::before { background: color-mix(in srgb, var(--green) 55%, transparent); }
-    .fin-card.expense-card::before { background: color-mix(in srgb, var(--red) 55%, transparent); }
-    /* border-color через var(--primary2) вместо хардкода rgba(124,58,237) — та фиксированная
-       "тёмная" фиолетовая не совпадает ни с --primary тёмной (108,0,255), ни светлой (91,78,232)
-       темы и никогда не меняется вместе с темой. Без прозрачности — border-color не обязана
-       быть полупрозрачной, а color-mix() не работает в Chrome < 111. */
-    .fin-card.profit-card::before { background: color-mix(in srgb, var(--primary) 60%, transparent); }
-    .fin-card.u-pointer { cursor: pointer; transition: border-color var(--dur-1), transform var(--dur-1), box-shadow var(--dur-1); }
-    .fin-card.u-pointer:hover { border-color: var(--primary-text); transform: translateY(-2px); box-shadow: var(--elev-1); }
+    /* Смысл карточки несёт ЗНАЧОК в плашке своего цвета (сборка 511), как на главной.
+       До этого была цветная полоска слева: приём шаблонных дашбордов, и пять полосок
+       подряд читались как пять ошибок. */
+    .fin-card { --c: var(--blue); }
+    .fin-card.income-card { --c: var(--green); }
+    .fin-card.expense-card { --c: var(--red); }
+    .fin-card.debt-card { --c: var(--orange); }
+    .fin-card.profit-card { --c: var(--violet); }
+    .fin-card.u-pointer { cursor: pointer; transition: background-color var(--dur-1), box-shadow var(--dur-1); }
+    @media (hover: hover) { .fin-card.u-pointer:hover { background-color: color-mix(in srgb, var(--c) 7%, transparent); box-shadow: var(--stat-sep), inset 0 -2px 0 var(--c); } }
 
     /* Кнопка «Экспорт в Excel» — иконкой */
     .xlsx-icon-btn {
@@ -9204,6 +9282,9 @@ body.calc-mode #appContent { padding: 0; }
   width: 100%; font: inherit; color: inherit; text-align: left; cursor: pointer;
   transition: background var(--dur-1), border-color var(--dur-1);
 }
+.brief-link-row { display: flex; align-items: stretch; gap: 8px; margin-top: 12px; }
+.brief-link-row > .brief-link-box { flex: 1 1 auto; min-width: 0; width: auto; margin: 0; }
+.brief-link-row > .brief-qr-btn { flex: 0 0 auto; }
 .brief-link-box:hover { background: rgb(var(--primary-rgb) / .14); border-color: rgb(var(--primary-rgb) / .5); }
 .brief-link-hint {
   margin-left: auto; flex: 0 0 auto; display: inline-flex; align-items: center; gap: 5px;
@@ -11278,6 +11359,16 @@ button.is-busy::before {
    столбцом, и одинокая кнопка занимала под заголовком целую строку (60px до
    первого дела). Одна кнопка помещается рядом с заголовком. */
 @media (max-width: 768px) {
+  /* Пояснение под заголовком на телефоне: 14px вместо 16 и без абзацных полей. Две
+     строки серого с воздухом съедали 90px до первого дела в каждом разделе (511). */
+  .section-title > div > p { margin: 4px 0 0; font-size: 14px; line-height: 1.4; }
+  /* Единственное действие раздела — справа от заголовка, пояснение под ними во всю ширину. */
+  .section-title:has(> .toolbar > .btn:only-child) { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 10px; }
+  .section-title:has(> .toolbar > .btn:only-child) > div:first-child { display: contents; }
+  .section-title:has(> .toolbar > .btn:only-child) > .toolbar { grid-area: 1 / 2; margin: 0; }
+  .section-title:has(> .toolbar > .btn:only-child) p { grid-column: 1 / -1; margin-top: 6px; }
+  .section-title:has(> .toolbar > .btn:only-child) h1 { margin-bottom: 0; }
+  .section-title .btn .btn-word { display: none; }
   .section-title:has(> .toolbar > .deal-card-menu-wrap:only-child),
   .section-title.section-title--inline {
     flex-direction: row; align-items: flex-start; justify-content: space-between;
@@ -12028,23 +12119,27 @@ button.summary-adjust-row:hover { background: rgb(var(--primary-rgb) / .06); bor
   .catalog-cat-sidebar .catalog-cat-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
 /* ── Календарь: сводка периода, ячейки, список по дням (30.09.2026) ───── */
-.cal-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 4px 0 14px; }
-.cal-sum-tile {
-  --c: var(--primary);
-  display: flex; flex-direction: column; gap: 3px; min-width: 0; padding: 12px 14px; text-align: left;
-  border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--panel2); color: var(--text);
-  font: inherit; cursor: pointer; box-shadow: inset 3px 0 0 var(--c);
-  transition: border-color var(--dur-1), background var(--dur-1), transform var(--dur-1);
+.cal-summary {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 4px 0 14px;
+  border: 1px solid var(--line); border-radius: var(--r-xl); background: var(--panel2); overflow: hidden;
 }
-.cal-sum-tile:hover { border-color: color-mix(in srgb, var(--c) 45%, var(--line)); transform: translateY(-1px); }
-.cal-sum-tile.is-on { border-color: color-mix(in srgb, var(--c) 70%, transparent); background: color-mix(in srgb, var(--c) 10%, var(--panel2)); }
+.cal-sum-tile {
+  --c: var(--primary); --stat-sep: -1px 0 0 var(--line), 0 -1px 0 var(--line);
+  display: flex; flex-direction: column; gap: 3px; min-width: 0; padding: 12px 16px; text-align: left;
+  border: 0; border-radius: 0; background: transparent; color: var(--text);
+  font: inherit; cursor: pointer; box-shadow: var(--stat-sep);
+  transition: background-color var(--dur-1), box-shadow var(--dur-1);
+}
+@media (hover: hover) { button.cal-sum-tile:hover { background-color: color-mix(in srgb, var(--c) 7%, transparent); box-shadow: var(--stat-sep), inset 0 -2px 0 color-mix(in srgb, var(--c) 60%, transparent); } }
+.cal-sum-tile.is-on { background-color: color-mix(in srgb, var(--c) 12%, transparent); box-shadow: var(--stat-sep), inset 0 -2px 0 var(--c); }
+.cal-sum-tile:focus-visible { outline: var(--ring-w) solid var(--ring); outline-offset: -3px; border-radius: var(--r-xl); }
 .cal-sum-tile.is-inc { --c: var(--green); } .cal-sum-tile.is-exp { --c: var(--orange); }
 .cal-sum-tile.is-dl { --c: var(--red); } .cal-sum-tile.is-task { --c: var(--blue); }
-.cal-sum-lbl { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
-.cal-sum-lbl i { width: 7px; height: 7px; border-radius: 50%; background: var(--c); }
+.cal-sum-lbl { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; min-width: 0; font-size: 12.5px; font-weight: 600; color: var(--muted); }
+.cal-sum-lbl > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cal-sum-tile b { font-family: var(--font-display); font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cal-sum-tile small { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-@media (max-width: 760px) { .cal-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); } .cal-sum-tile b { font-size: 17px; } }
+@media (max-width: 760px) { .cal-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); } .cal-sum-tile { padding: 11px 13px; } .cal-sum-tile b { font-size: 17px; } }
 
 /* Ячейки: прошедшие дни тише, день с дедлайном — красная черта сверху. */
 .cal-cell.is-past .cal-day-num { opacity: .5; }
@@ -12196,7 +12291,6 @@ button.summary-adjust-row:hover { background: rgb(var(--primary-rgb) / .06); bor
 .client-contact-btn:hover { background: var(--panel2); color: var(--text); }
 .client-detail-stats { margin: 16px 0 0; }
 .cal-sum-tile.is-static { cursor: default; }
-.cal-sum-tile.is-static:hover { transform: none; border-color: var(--line); }
 
 .client-detail-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
 @media (min-width: 1100px) { .client-detail-grid { grid-template-columns: minmax(0, 1fr) 390px; } }
@@ -13101,10 +13195,81 @@ div.deal-cal-row:hover { background: var(--panel2); border-color: var(--line); }
   .deal-stage-chip.is-archived { border-color: var(--line); background: var(--panel2); color: var(--muted); }
   .deal-stage-chip.is-archived .deal-stage-chip-dot { background: var(--muted); box-shadow: none; }
 }
+.h1-short { display: none; }
+/* Название раздела в верхней полосе, когда заголовок ушёл за край (511). */
+@media (max-width: 768px) {
+  body.title-stuck .topbar-page-title { display: block !important; flex: 1 1 auto; min-width: 0; margin-left: 0; animation: titleIn var(--dur-2) var(--ease-out); }
+  body.title-stuck .topbar-page-title-h2 { font-size: 16px; font-weight: 700; letter-spacing: -.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  body.title-stuck .topbar-page-title-sub { display: none; }
+  /* Три вкладки финансов делят строку поровну: «Аналитика» обрезалась у края. */
+  #appContent .fin-subtab-bar:not(.adm-strip) > .fin-subtab { flex: 1 1 auto; padding-inline: 8px; }
+  /* Календарь: «Месяц/Год» рядом с названием, под ними месяц со стрелками во всю ширину. */
+  .cal-top { gap: 10px 8px; align-items: center; }
+  .cal-top .cal-nav3 { display: contents; }
+  .cal-top .cal-header-title { order: 0; flex: 1 1 calc(100% - 150px); }
+  .cal-top .cal-mode-seg { order: 1; }
+  .cal-top .cal-nav2-arrow { order: 2; }
+  .cal-top .cal-month-pick { order: 2; flex: 1 1 120px; }
+  .cal-top .cal-month-pick > summary { width: 100%; justify-content: center; }
+  /* Две кнопки брифа рядом, а не столбиком во всю ширину. */
+  .brief-type-panel-head > .toolbar { width: 100%; }
+  .brief-type-panel-head > .toolbar > .btn { flex: 1 1 130px; width: auto; justify-content: center; padding-inline: 8px; }
+  .cal-top .cal-month-pick ~ .cal-nav2-arrow { order: 3; }
+  .cal-top .cal-nav2-today { order: 4; }
+  .kp-row-sub { white-space: normal; }
+  .h1-long { display: none; }
+  .h1-short { display: inline; }
+  /* В настройках девять вкладок: 3×3, значок над словом; было 2 в ряд и одна висела. */
+  .set-page > .seg-switch.wrap { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+  .set-page > .seg-switch.wrap button { flex-direction: column; gap: 5px; min-height: 60px; padding: 8px 4px; font-size: 12px; line-height: 1.2; white-space: normal; }
+}
+@keyframes titleIn { from { opacity: 0; transform: translateY(6px); } }
+@media (prefers-reduced-motion: reduce) { body.title-stuck .topbar-page-title { animation: none !important; } }
 .stage-sheet-mark { width: 18px; display: inline-flex; justify-content: center; color: var(--primary2); font-size: 11px; }
 .stage-sheet-item.is-done .sidebar-label { color: var(--muted); }
 .stage-sheet-item.is-done .stage-sheet-mark { color: var(--green); }
 
+/* Название свёрнутой позиции — кнопка, открывающая её (сборка 511). */
+.line-name-open { text-align: left; white-space: nowrap; overflow: hidden; cursor: pointer; font-family: inherit; }
+/* Свёрнутая позиция на компьютере: одна строка таблицы — название, из чего сумма,
+   дата, кто делает, сумма. Делим по ширине самой карточки, а не окна: с колонкой
+   «Сделки» смете остаётся 580px и при широком окне. */
+@media (min-width: 769px) {
+  .estimate-stage .item.is-collapsed { padding: 6px 10px; }
+  .estimate-stage .item.is-collapsed > .item-top { align-items: center; gap: 14px; cursor: pointer; }
+  .estimate-stage .item.is-collapsed > .item-top > div:first-child { align-items: center; }
+  .estimate-stage .item.is-collapsed .line-ico { margin-top: 0; }
+  .estimate-stage .item.is-collapsed .u-flex1-min0 { display: flex; align-items: center; gap: 12px; }
+  .estimate-stage .item.is-collapsed .line-name-input { flex: 1 1 auto; width: auto; min-width: 90px; font-size: 14.5px; font-weight: 650; padding: 6px 4px; }
+  .estimate-stage .item.is-collapsed .line-how { flex: 0 1 auto; min-width: 0; font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .estimate-stage .item.is-collapsed .line-date-meta { order: 2; flex: 0 0 auto; margin: 0; white-space: nowrap; }
+  .estimate-stage .item.is-collapsed .line-who { order: 3; flex: 0 0 26px; width: 26px; height: 26px; font-size: 10.5px; }
+  .estimate-stage .item.is-collapsed .badges { order: 1; flex: 0 0 auto; margin: 0; }
+  .estimate-stage .item.is-collapsed .price-editor { display: flex; flex-direction: row-reverse; align-items: center; width: auto; flex: 0 0 auto; gap: 12px; }
+  .estimate-stage .item.is-collapsed .price-editor > div:first-child { min-width: 128px; }
+  .estimate-stage .item.is-collapsed .price { font-size: 17px; }
+  .estimate-stage .item.is-collapsed:not(.optional) .line-total-note, .estimate-stage .item.is-collapsed .line-margin-note { display: none; }
+  .estimate-stage .item.is-collapsed .line-total-note { margin: 0; white-space: nowrap; }
+  /* Действия под курсором ложатся на место формулы и даты, а не поверх них. */
+  @media (hover: hover) { .estimate-stage .item.is-collapsed:is(:hover, :focus-within) :is(.line-how, .line-date-meta, .line-who) { opacity: 0; } }
+  .estimate-stage .item.is-collapsed :is(.line-how, .line-date-meta, .line-who) { transition: opacity var(--dur-1); }
+}
+@media (min-width: 769px) { @container (max-width: 620px) { .item.is-collapsed .line-date-meta { display: none; } } }
+/* На телефоне под названием — расчёт суммы; даты там, где расчёта нет. */
+@media (max-width: 768px) {
+  .estimate-stage .item.is-collapsed .line-how { grid-area: d; margin-left: 7px; font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; align-self: center; }
+  .estimate-stage .item.is-collapsed:has(.line-how) .line-date-meta, .estimate-stage .item.is-collapsed .line-who { display: none; }
+}
+/* Свёрнутые позиции — строки одной таблицы, а не коробки в коробке: рамка есть у
+   этапа, внутри строки разделены волоском. Раскрытая позиция остаётся карточкой. */
+.estimate-stage .stage-body:has(> .list > .item.is-collapsed) { padding: 6px 8px; }
+.estimate-stage .list:has(> .item.is-collapsed) { gap: 0; }
+.estimate-stage .stage-body { background: var(--panel); }
+.estimate-stage .item.is-collapsed:not(.optional) { border-color: transparent; background: none; box-shadow: none; border-radius: var(--r-md); }
+.estimate-stage .item.is-collapsed + .item.is-collapsed::after { content: ""; position: absolute; left: 10px; right: 10px; top: 0; height: 1px; background: var(--line); pointer-events: none; }
+.estimate-stage .item.is-collapsed { position: relative; margin-bottom: 0; }
+.estimate-stage .item:not(.is-collapsed) { margin-block: 8px; }
+@media (hover: hover) { .estimate-stage .item.is-collapsed:hover { background: rgb(var(--primary-rgb) / .07); } }
 /* Свёрнутая позиция сметы на телефоне: две строки вместо четырёх (16.12).
    Было 142px на позицию: название, дата, «В итоге» и сумма шли каждое своей
    строкой, и у сметы из 21 позиции набегало почти 3 000px прокрутки. Теперь
@@ -13122,8 +13287,10 @@ div.deal-cal-row:hover { background: var(--panel2); border-color: var(--line); }
   .estimate-stage .item.is-collapsed > .item-top > div:first-child > .u-flex1-min0 { display: contents !important; }
   .estimate-stage .item.is-collapsed .item-top .drag-handle { grid-area: h; }
   .estimate-stage .item.is-collapsed .item-top .line-ico { grid-area: i; margin-top: 0; }
-  .estimate-stage .item.is-collapsed { padding: 12px 14px; }
-  .estimate-stage .item.is-collapsed .line-name-input { grid-area: n; font-size: 15px; padding-block: 1px; min-height: 30px; height: 30px; }
+  .estimate-stage .item.is-collapsed { padding: 10px 8px; }
+  /* Название видно строкой, а нажимается на 44px: низ кнопки заходит под строку расчёта.
+     Длинное переносится, а не обрывается многоточием: подсказки наведением здесь нет. */
+  .estimate-stage .item.is-collapsed .line-name-input { grid-area: n; width: 100%; min-width: 0; max-width: 100%; font-size: 15px; line-height: 20px; white-space: normal; padding-block: 5px 19px; height: auto; min-height: 44px; margin-bottom: -14px; }
   .estimate-stage .item.is-collapsed .line-date-meta { grid-area: d; margin: 0 0 0 7px; white-space: nowrap; min-width: 0; overflow: hidden; }
   .estimate-stage .item.is-collapsed .badges { grid-area: b; margin: 2px 0 0 6px; }
   .estimate-stage .item.is-collapsed .price-editor { grid-area: p; width: auto; justify-content: flex-end; }

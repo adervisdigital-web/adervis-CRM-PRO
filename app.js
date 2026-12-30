@@ -9,7 +9,7 @@
          номер сборки уже есть, уже поднимается на каждый выпуск и уже проверяется
          CI (без нового CACHE_NAME правка не доедет до людей, см. .github/workflows).
          Сторож в tests/suites/assets.js держит эти два числа в согласии. */
-      const APP_BUILD = 510;
+      const APP_BUILD = 511;
       const APP_VERSION = "4." + APP_BUILD;
       /* Загрузочный экран (#boot в index.html) уходит по знаку отсюда: «сессия есть, данные
          грузятся» (не держим дольше 1,6 с, дальше свой скелетон) и «готово». Без знака он
@@ -546,6 +546,7 @@
         receipt:  `<path d="M3 1.2l1.2.9 1.2-.9 1.3.9 1.3-.9 1.3.9 1.2-.9 1.2.9 1.3-.9v13.6l-1.3-.9-1.2.9-1.2-.9-1.3.9-1.3-.9-1.3.9-1.2-.9-1.2.9V1.2zm1.9 3.4v1.2h6.2V4.6H4.9zm0 2.8v1.2h6.2V7.4H4.9zm0 2.8v1.2h4V10.2h-4z"/>`,
         tent:     `<path d="M8 1.4l6.6 11.4c.3.5-.1 1.2-.7 1.2H2.1c-.6 0-1-.7-.7-1.2L8 1.4zm0 3.3L4.2 11.3h2L8 8.2l1.8 3.1h2L8 4.7z"/>`,
         target:   `<path d="M8 1.3a6.7 6.7 0 100 13.4A6.7 6.7 0 008 1.3zm0 1.5a5.2 5.2 0 110 10.4 5.2 5.2 0 010-10.4zm0 1.8a3.4 3.4 0 100 6.8 3.4 3.4 0 000-6.8zm0 1.9a1.5 1.5 0 110 3 1.5 1.5 0 010-3z"/>`,
+        clock:    `<path d="M8 1.2a6.8 6.8 0 110 13.6A6.8 6.8 0 018 1.2zm0 1.5a5.3 5.3 0 100 10.6A5.3 5.3 0 008 2.7zM8 4.4c.4 0 .75.34.75.75v2.6l1.75 1.05a.75.75 0 01-.77 1.29L7.6 8.8a.75.75 0 01-.36-.64V5.15c0-.41.34-.75.75-.75z"/>`,
         fire:     `<path d="M8.7.9c.2 2.2-.7 3.4-1.7 4.5C5.9 6.6 4.7 7.8 4.7 10a4.6 4.6 0 009.2 0c0-2.6-1.4-4-2.6-5.2C10.2 3.7 9.2 2.7 8.7.9zM8 12.6a2 2 0 01-2-2c0-1 .5-1.6 1.1-2.2.5-.5.9-1 1.1-1.8.2.8.7 1.3 1.1 1.8.6.6 1 1.2 1 2.2a2 2 0 01-2 2z"/>`,
         phone:    `<path d="M5.1 1.5c.5 0 1 .3 1.2.8l.9 2.1c.2.5.1 1-.3 1.4l-.9.9a8.4 8.4 0 003.3 3.3l.9-.9c.4-.4.9-.5 1.4-.3l2.1.9c.5.2.8.7.8 1.2v2.1c0 .8-.7 1.4-1.4 1.3C6.6 13.8 2.2 9.4 1.7 3c-.1-.7.5-1.4 1.3-1.4h2.1z"/>`,
         shield:   `<path d="M8 1.2l5.5 2.1v4.2c0 3.4-2.3 6.4-5.5 7.3-3.2-.9-5.5-3.9-5.5-7.3V3.3L8 1.2zm0 1.7L4.1 4.4v3.1c0 2.5 1.6 4.8 3.9 5.6 2.3-.8 3.9-3.1 3.9-5.6V4.4L8 2.9z"/>`,
@@ -1816,6 +1817,7 @@
       let _allPortalsLoaded = false;
       let _allPortalsError = "";     // см. _briefsError — «пусто» ≠ «не прочиталось»
       let _proposalsFilter = "all";  // all | sent | approved | paid
+      let _kpLateOpen = false; // «Уже в работе без КП» на «Все КП» раскрыт
       let _proposalsQuery = "";      // поиск по названию сделки и клиенту на «Все КП»
       let _proposalsSort = "date";   // date | sum — сортировка списка КП
       // Пагинация списка сделок: рендерим первые N, «показать ещё» доращивает лимит.
@@ -1859,13 +1861,9 @@
       let _finLimitKey = "";
       // Команда: карточка участника — форма с шестью полями, а не строка.
       const TEAM_PAGE_SIZE = 12;
+      let _teamSeg = "all"; // all | busy | tasks | overdue | due: плитки над командой
       let _teamVisibleLimit = TEAM_PAGE_SIZE;
       let _teamLimitKey = "";
-      // Вид «Сохранённые проекты» — второй, не пагинированный список тех же сделок:
-      // 25 780px высоты страницы при 200 сделках и 76 285px при 600.
-      const PROJECTS_PAGE_SIZE = 24;
-      let _projectsVisibleLimit = PROJECTS_PAGE_SIZE;
-      let _projectsLimitKey = "";
       // Список событий под календарём: у каждой сделки дедлайн + задачи + платежи +
       // расходы, поэтому событий в разы больше, чем сделок. При 600 сделках страница
       // календаря разрасталась до 52 491px — больше, чем было у каталога до пагинации.
@@ -2534,7 +2532,7 @@
         return (state.company && state.company.currency) || "₽";
       }
 
-      const SYNC_SKIP_KEYS = new Set(["view","adminModal","clientModal","taskModal","taskModalSource","financeModal","editTransactionModal","wizard","wizardModal","dealModal","dealSwitcherOpen","packageEditModal","crmSelectMode","gFinSelectMode","gFinSelected","gFinNoMethodOnly","catalogCostPanelOpen","taskDetailsOpen","lineCommentsOpen","catalogEditId","helpModal","howtoVideo","docsModal","docsTab","catalogGroupsConfigOpen","pkgCatsConfigOpen","catalogNavOpen","notifPopupOpen","summaryOpen","briefEditorType","proposalModal","kbCatsModal","finTrashModal"]);
+      const SYNC_SKIP_KEYS = new Set(["view","adminModal","clientModal","taskModal","taskModalSource","financeModal","editTransactionModal","wizard","wizardModal","dealModal","dealSwitcherOpen","packageEditModal","crmSelectMode","gFinSelectMode","gFinSelected","gFinNoMethodOnly","catalogCostPanelOpen","taskDetailsOpen","lineCommentsOpen","catalogEditId","helpModal","howtoVideo","docsModal","docsTab","catalogGroupsConfigOpen","pkgCatsConfigOpen","catalogNavOpen","notifPopupOpen","summaryOpen","briefEditorType","proposalModal","kbCatsModal","finTrashModal","teamModal"]);
 
       // Кладёт облачное состояние в state. Отдельно от _loadCloudState, потому что
       // вызывается ещё и из разрешения конфликта.
@@ -3099,7 +3097,7 @@
       }
 
       const _PAGE_TITLES = {
-        home: ["Проекты", "Обзор и воронка продаж"],
+        home: ["Проекты", ""],
         deal: ["Смета", null],
         wizard: ["Новая сделка", "Быстрый старт"],
         services: ["Услуги", "Каталог и пакеты"],
@@ -3143,7 +3141,25 @@
         return many;
       }
 
+      // Вкладка браузера называет раздел или сделку: с пятью вкладками CRM «ADERVIS CRM»
+      // на каждой не помогало найти нужную.
+      const _DOC_TITLE = document.title;
+      function _syncDocTitle() {
+        // Клиентские страницы (бриф, портал, тайминг, калькулятор) называют себя сами.
+        if (_briefAgencyId || _portalId || _timingId || _calcMode) return;
+        if (!_adminSession && lsGet("adervis_local_mode") !== "1") { document.title = _DOC_TITLE; return; }
+        const name = state.view === "deal" && state.project?.name ? state.project.name : (_PAGE_TITLES[state.view] || [""])[0];
+        document.title = name ? `${name} · ADERVIS CRM` : _DOC_TITLE;
+      }
+      /* Телефон: пока заголовок раздела на экране, в верхней полосе только знак. Уехал вверх —
+         его имя встаёт рядом со знаком: через два экрана прокрутки непонятно, где ты. */
+      let _titleStuck = false;
+      window.addEventListener("scroll", () => {
+        const on = window.scrollY > 96;
+        if (on !== _titleStuck) { _titleStuck = on; document.body.classList.toggle("title-stuck", on); }
+      }, { passive: true });
       function renderPageTitle() {
+        _syncDocTitle();
         const el = document.getElementById("topbarPageTitle");
         if (!el) return;
         if (!_adminSession || _briefAgencyId || _portalId || _timingId || _calcMode) { el.innerHTML = ""; return; }
@@ -3344,13 +3360,18 @@
         const v = state.view || "home";
         const activeProject = state.activeProjectId && state.project?.name ? state.project.name : "";
 
-        const navItem = (view, icon, label, badge, extraId, extraClass) => `
-          <button class="sidebar-nav-item ${v === view ? "active" : ""} ${extraClass||""}" ${v === view ? 'aria-current="page"' : ""} onclick="app.go('${view}')"
-            ${extraId ? `id="${extraId}"` : ""} data-tour="${view}" title="${label}">
+        /* Счётчик справа: тихий — сколько там живого, красный — сколько просрочено.
+           До 511 просрочка в меню НЕ показывалась вовсе: её передавали седьмым
+           аргументом, а функция принимала шесть, и красный бейдж терялся молча. */
+        const navItem = (view, icon, label, n, hint, hot) => `
+          <button class="sidebar-nav-item ${v === view ? "active" : ""}" ${v === view ? 'aria-current="page"' : ""} onclick="app.go('${view}')"
+            data-tour="${view}" title="${label}${n ? `: ${n} ${hint}` : ""}">
             ${icon}
             <span class="sidebar-label">${label}</span>
-            ${badge ? `<span class="sidebar-badge">${badge}</span>` : ""}
+            ${n ? `<span class="sidebar-badge${hot ? " is-hot" : ""}" aria-label="${n} ${hint}">${n > 99 ? "99+" : n}</span>` : ""}
           </button>`;
+        const activeDeals = (state.savedProjects || []).filter(p => !isDealInactive(p.crmStatus || "Лид")).length;
+        const newBriefs = _briefsLoaded ? _briefs.filter(b => b.status !== "converted").length : 0;
 
         const overdueCount = (() => {
           let cnt = 0;
@@ -3371,8 +3392,10 @@
           return cnt;
         })();
 
+        const todayCount = overdueCount ? 0 : _collectAllTasks().filter(r => !r.dealClosed && r.task.status !== "Готово" && r.task.deadline === todayIso()).length;
+
         const navRenderers = {
-          home: () => navItem("home", icon("grid", 15),"Проекты"),
+          home: () => navItem("home", icon("grid", 15),"Проекты", activeDeals, plural(activeDeals, "активная сделка", "активные сделки", "активных сделок")),
           deal: () => `
             <button class="sidebar-nav-item ${v==="deal"?"active":""} estimate-nav-btn" id="navEstimateBtn"
               onclick="app.go('deal')" data-tour="deal" title="Смета${activeProject?": "+activeProject:""}">
@@ -3385,11 +3408,13 @@
           services: () => navItem("services", icon("catalog", 15),"Услуги"),
           clients: () => navItem("clients", icon("person", 15),"Клиенты"),
           proposals: () => navItem("proposals", icon("doc", 15),"Все КП"),
-          briefs: () => navItem("briefs", icon("clipboard", 15),"Онлайн-брифы"),
+          briefs: () => navItem("briefs", icon("clipboard", 15),"Онлайн-брифы", newBriefs, plural(newBriefs, "новая заявка", "новые заявки", "новых заявок")),
           "company-team": () => navItem("company-team", icon("team", 15),"Команда"),
           "global-finances": () => navItem("global-finances", icon("wallet", 15), "Финансы"),
-          "global-calendar": () => navItem("global-calendar", icon("calendar", 15),"Календарь","","","", overdueCount ? `badge${overdueCount}` : ""),
-          "global-tasks": () => navItem("global-tasks", icon("tasks", 15),"Задачи","","","", overdueCount ? `badge${overdueCount}` : ""),
+          "global-calendar": () => navItem("global-calendar", icon("calendar", 15),"Календарь"),
+          "global-tasks": () => overdueCount
+            ? navItem("global-tasks", icon("tasks", 15),"Задачи", overdueCount, plural(overdueCount, "просрочена", "просрочены", "просрочено"), true)
+            : navItem("global-tasks", icon("tasks", 15),"Задачи", todayCount, "на сегодня"),
           contracts: () => navItem("contracts", icon("contract", 15),"Договоры"),
           knowledge: () => navItem("knowledge", icon("book", 15),"База знаний")
         };
@@ -9647,6 +9672,7 @@
         itemCustomGroup: {},
           adminModal: null,
           clientModal: null,
+          teamModal: null,
           taskModal: null,
           dealModal: null,
           upsell: null,
@@ -9983,6 +10009,7 @@
           name: member?.name || "Участник",
           role: member?.role || "",
           phone: member?.phone || "",
+          tg: member?.tg || "",
           rate: numberValue(member?.rate, 0),
           note: member?.note || "",
           createdAt: member?.createdAt || new Date().toISOString()
@@ -10102,6 +10129,7 @@
           lineCommentsOpen: {},
           recentlyAdded: "",
           clientModal: null,
+          teamModal: null,
           taskModal: null,
           dealModal: null,
           upsell: null,
@@ -10937,8 +10965,27 @@
         return `<span class="h1-ico" aria-hidden="true">${icon(name, 15)}</span>`;
       }
 
+      /* Значок плитки показателя. Один словарь на все ленты (финансы, календарь, клиенты,
+         задачи, команда): одно и то же число везде узнаётся по одному знаку. Цвет берёт
+         из --c плитки. Сборка 511: раньше плитки различала цветная полоска слева. */
+      const STAT_ICONS = {
+        "Клиенты": "person", "Получено": "coins", "Должны": "clock", "Повторные": "refresh",
+        "Сделок": "doc", "Оборот": "chart", "Должен": "clock",
+        "Всего": "tasks", "На сегодня": "sun", "Просрочено": "warning", "Готово": "check",
+        "Поступления": "coins", "Расходы": "receipt", "Дедлайны": "fire", "Задачи": "tasks",
+        "Всего получено": "coins", "Всего расходов": "receipt", "Прибыль": "chart", "Общий долг": "clock", "Транзакций": "list",
+        "Бюджет": "doc", "Оплачено": "coins", "Долг": "clock",
+        "Участников": "team", "Выплачено": "coins", "Остаток": "wallet",
+        "Заняты": "team", "Открытых задач": "tasks", "К выплате": "wallet"
+      };
+      function statIc(label) {
+        return `<span class="stat-ic" aria-hidden="true">${icon(STAT_ICONS[label] || "chart", 14)}</span>`;
+      }
+
       // «2026-03» → «Март 2026». Для подсказки над столбцом: короткое «03/26»
       // годится подписью под ним, но в всплывашке читается как шифр.
+      // «в декабре», «в мае»: подпись к цифрам текущего месяца.
+      const monthInRu = () => "в " + ["январе","феврале","марте","апреле","мае","июне","июле","августе","сентябре","октябре","ноябре","декабре"][new Date().getMonth()];
       function monthTitleRu(key) {
         const MN = ["Январь","Февраль","Март","Апрель","Май","Июнь","Июль","Август","Сентябрь","Октябрь","Ноябрь","Декабрь"];
         const m = /^(\d{4})-(\d{2})$/.exec(String(key || ""));
@@ -12522,6 +12569,7 @@
         } else {
           state.estimateOrder.push(newId);
         }
+        state.lineCollapsed[newId] = false;
 
         toast("Позиция продублирована");
         save();
@@ -12644,10 +12692,19 @@
         render();
       }
 
-      // На узких экранах строки сметы по умолчанию свёрнуты (иначе смета из 5+ позиций —
-      // это 8-10 экранов скролла), пока пользователь явно не задал своё предпочтение.
-      function _lineCollapsedByDefault() {
-        return typeof window !== "undefined" && window.matchMedia && window.matchMedia("(max-width: 640px)").matches;
+      /* Позиция сметы по умолчанию — строка: название, из чего сложилась сумма, кто делает
+         и сколько (сборка 511). Поля открываются по нажатию. Раньше так было только на
+         телефоне, а на компьютере каждая позиция стояла раскрытой анкетой на 490px, и
+         смета из 21 позиции занимала тринадцать экранов. Своё «раскрыто» человека живёт
+         в state.lineCollapsed и сильнее этого правила. */
+      function _lineCollapsedByDefault() { return true; }
+      /* Из чего сложилась сумма — одной строкой для свёрнутой позиции: «9 000 ₽ × 2 дня». */
+      function lineFormulaText(id) {
+        const rows = lineBreakdown(id).rows.filter(r => r.value);
+        if (!rows.length) return "";
+        if (rows.length > 1) return rows.map((r, i) => i ? r.label.charAt(0).toLowerCase() + r.label.slice(1) : r.label).join(" + ");
+        const note = String(rows[0].note || "").replace(/\s*×\s*1 чел\./g, "").replace(/\s*×\s*1 компл\./g, "");
+        return / × /.test(note) ? note : "";
       }
 
       /* Сворачивание было мгновенным: переход в CSS у .line-details прописан, но
@@ -12774,7 +12831,8 @@
       }
 
       function expandAllEstimate() {
-        state.lineCollapsed = {};
+        // Строки свёрнуты по умолчанию (511): пустой объект означал бы «свернуть всё».
+        state.lineCollapsed = Object.fromEntries(selectedIds().map(id => [id, false]));
         state.stageCollapsed = {};
         save();
         render();
@@ -14423,16 +14481,9 @@
         });
       }
 
-      function createTeamMember() {
-        const cm = normalizeCompanyTeamMember({ name: "Новый участник", role: "", phone: "", rate: 0, note: "" });
-        state.companyTeam.unshift(cm);
-        const member = normalizeTeamMember({ name: cm.name, role: cm.role, rate: cm.rate, payout: 0, paid: false, note: "", companyTeamId: cm.id });
-        state.team.unshift(member);
-        _syncFinancesToSaved();
-        toast("Участник добавлен в проект и в раздел «Команда»");
-        save();
-        render();
-      }
+      // Новый человек сразу и в сделку, и в справочник: одно окно вместо пустой карточки
+      // «Новый участник», которую надо было отыскать и переименовать.
+      function createTeamMember() { openTeamModal("", true); }
 
       function updateTeamMember(id, key, value) {
         const member = state.team.find(x => x.id === id);
@@ -14508,17 +14559,65 @@
         if (!cm) { toast("Выберите участника из списка"); return; }
         state.team.unshift(normalizeTeamMember({ name: cm.name, role: cm.role, rate: cm.rate, payout: 0, paid: false, note: "", companyTeamId: cm.id }));
         _syncFinancesToSaved();
-        toast(`${cm.name} добавлен в команду проекта`);
+        toast(`В команде проекта: ${cm.name}`);
         save();
         render();
       }
 
-      function createCompanyTeamMember() {
-        state.companyTeam.unshift(normalizeCompanyTeamMember({ name: "Новый участник", role: "", phone: "", rate: 0, note: "" }));
-        toast("Участник добавлен в команду");
-        save();
-        render();
+      // Правка человека — в окне (сборка 511). Раньше кнопка сразу клала в список
+      // «Новый участник», а каждая карточка была формой из пяти полей.
+      function createCompanyTeamMember() { openTeamModal(""); }
+      function openTeamModal(id, toDeal) {
+        const m = id ? (state.companyTeam || []).find(x => x.id === id) : null;
+        if (id && !m) return;
+        state.teamModal = m ? { ...m } : { id: "", name: "", role: "", phone: "", tg: "", rate: "", note: "", _toDeal: !!toDeal };
+        _armDirtyCheck(state.teamModal);
+        renderModal();
       }
+      async function closeTeamModal() {
+        if (!(await _confirmDiscardIfDirty(state.teamModal))) return;
+        state.teamModal = null;
+        renderModal();
+      }
+      function setTeamModalField(key, value) {
+        if (state.teamModal) state.teamModal[key] = value;
+      }
+      function saveTeamModal() {
+        const m = state.teamModal;
+        if (!m) return;
+        const name = String(m.name || "").trim();
+        if (!name) { toast("Впишите имя"); document.getElementById("teamModalName")?.focus(); return; }
+        // Старую запись вместо номера («@ник» в поле телефона) не требуем чинить, чтобы поменять ставку.
+        const was = (state.companyTeam || []).find(x => x.id === m.id);
+        if (m.phone && m.phone !== (was && was.phone) && !validatePhone(m.phone)) { toast("Неверный формат телефона. Пример: +7 900 000-00-00"); return; }
+        const patch = { name, role: String(m.role || "").trim(), phone: m.phone || "", tg: String(m.tg || "").trim(), rate: numberValue(m.rate, 0), note: m.note || "" };
+        state.teamModal = null;
+        _armDirtyCheck(null);
+        if (!m.id) {
+          const cm = normalizeCompanyTeamMember(patch);
+          state.companyTeam = [cm, ...(state.companyTeam || [])];
+          if (m._toDeal) { addTeamMemberFromRoster(cm.id); return; }
+          save(); render();
+          toast("Участник добавлен в команду");
+          return;
+        }
+        const member = (state.companyTeam || []).find(x => x.id === m.id);
+        if (!member) { render(); return; }
+        const oldName = member.name;
+        Object.assign(member, patch);
+        // Имя, роль и ставка общие со сделками, где человек уже стоит
+        const sync = (list) => (list || []).forEach(tm => {
+          if (tm.companyTeamId === m.id) { tm.name = patch.name; tm.role = patch.role; tm.rate = patch.rate; }
+        });
+        sync(state.team);
+        (state.savedProjects || []).forEach(p => sync(p.snapshot && p.snapshot.team));
+        // Ответственный в задачах хранится именем: переименовали человека, а задачи
+        // остались бы на прежнем имени и выпали из его нагрузки.
+        if (oldName && oldName !== name) _collectAllTasks().forEach(r => { if (r.task.assignee === oldName) r.task.assignee = name; });
+        save(); render();
+        toast("Сохранено");
+      }
+      function setTeamSeg(seg) { _teamSeg = _teamSeg === seg ? "all" : seg; render(); }
 
       function updateCompanyTeamMember(id, key, value) {
         const member = state.companyTeam.find(x => x.id === id);
@@ -14550,6 +14649,7 @@
         render();
       }
 
+      function deleteTeamFromModal(id) { state.teamModal = null; _armDirtyCheck(null); deleteCompanyTeamMember(id); }
       function deleteCompanyTeamMember(id) {
         const idx = state.companyTeam.findIndex(x => x.id === id);
         if (idx < 0) return;
@@ -14624,6 +14724,7 @@
         if (state.taskModal) { closeTaskModal(); return true; }
         if (state.catalogEditId) { closeCatalogEdit(); return true; }
         if (state.clientModal) { closeClientModal(); return true; }
+        if (state.teamModal) { closeTeamModal(); return true; }
         if (state.dealModal) { closeDealModal(); return true; }
         if (state.editTransactionModal) { closeEditTransactionModal(); return true; }
         if (state.finTrashModal) { closeFinTrash(); return true; }
@@ -14685,6 +14786,9 @@
         // «Каталог» и «Пакеты» объединены в раздел «Услуги» с внутренним переключателем.
         // Старые вызовы go('catalog')/go('packages') ведут в единый раздел на нужную вкладку.
         if (view === "catalog" || view === "packages") { state.servicesTab = view; view = "services"; }
+        // «Сохранённые проекты» был вторым списком тех же сделок со старым видом и своим
+        // фильтром (511). Сделки одни — на главной; копия, повтор и удаление в меню «⋮».
+        if (view === "projects") view = "home";
         // Выбрал раздел — лист закрывается сам, иначе он остался бы поверх того,
         // ради чего его открывали (та же логика, что у листа разделов каталога).
         closeMobileNavSheet();
@@ -14752,18 +14856,6 @@
 
       function setSort(value) {
         state.sort = value;
-        save();
-        render();
-      }
-
-      function setProjectFilter(value) {
-        state.projectFilter = value;
-        save();
-        render();
-      }
-
-      function setProjectSort(value) {
-        state.projectSort = value;
         save();
         render();
       }
@@ -15186,11 +15278,6 @@
       }
 
       // … и для вида «Сохранённые проекты».
-      function projectsShowMore() {
-        _projectsVisibleLimit += PROJECTS_PAGE_SIZE;
-        render();
-      }
-
       // … и для списка событий под календарём.
       function calEventsShowMore() {
         _calEventsVisibleLimit += CAL_EVENTS_PAGE_SIZE;
@@ -15908,7 +15995,7 @@
           state.docsModal ? "docs" :
           state.catalogGroupsConfigOpen ? "catalogGroups" :
           state.pkgCatsConfigOpen ? "pkgCats" :
-          state.adminModal ? "admin" : state.clientModal ? "client" :
+          state.adminModal ? "admin" : state.clientModal ? "client" : state.teamModal ? "team" :
           state.dealModal ? "deal" : state.taskModal ? "task" :
           state.editTransactionModal ? "editTx" : state.finTrashModal ? "finTrash" : state.financeModal ? "finance" :
           state.packageEditModal ? "package" : state.catalogEditId ? "catalog" :
@@ -15936,6 +16023,7 @@
         else if (state.pkgCatsConfigOpen) { el.innerHTML = renderPkgCatsConfigModal(); }
         else if (state.adminModal) { el.innerHTML = renderAdminModalHtml(); }
         else if (state.clientModal) { el.innerHTML = renderClientModalHtml(); }
+        else if (state.teamModal) { el.innerHTML = renderTeamModalHtml(); }
         else if (state.dealModal) { el.innerHTML = renderDealModalHtml(); }
         else if (state.taskModal) { el.innerHTML = renderTaskModalHtml(); }
         else if (state.editTransactionModal) { el.innerHTML = renderEditTransactionModal(); }
@@ -18562,7 +18650,6 @@
           estimate: renderEstimate,
           clients: renderClients,
           "company-team": renderCompanyTeam,
-          projects: renderProjects,
           tasks: renderTasks,
           finance: renderFinance,
           team: renderTeam,
@@ -19879,6 +19966,7 @@
         });
       }
 
+      function setKpLateOpen(v) { _kpLateOpen = !!v; }
       function renderAllProposals() {
         const canCloud = _supabase && _adminSession;
         if (canCloud && !_allPortalsLoaded) {
@@ -19918,7 +20006,7 @@
           <div class="panel">
             <div class="section-title">
               <div>
-                <h1>${h1Icon("doc")}Коммерческие предложения</h1>
+                <h1 aria-label="Коммерческие предложения">${h1Icon("doc")}<span class="h1-long">Коммерческие предложения</span><span class="h1-short">Все КП</span></h1>
                 ${/* Про дубли в подписи сказано прямо: «Всего на 1 680 000 ₽» на
                       пяти КП, два из которых продукт САМ пометил как похожие,
                       завышено ровно на стоимость лишней пары. Не вычитаем молча
@@ -19932,7 +20020,7 @@
                     : 'Все КП по сделкам агентства.'}</p>
               </div>
               <div class="toolbar no-print">
-                <button class="btn small" onclick="app.refreshAllProposals()" title="Обновить">${icon("refresh", 14)} Обновить</button>
+                <button class="btn small" onclick="app.refreshAllProposals()" title="Обновить" aria-label="Обновить список КП">${icon("refresh", 14)}<span class="btn-word"> Обновить</span></button>
               </div>
             </div>
 
@@ -19975,37 +20063,36 @@
                 text: "Откройте сделку, затем «Коммерческое предложение» и нажмите «Ссылка КП»."
               })}
 
-            ${drafts.length ? `
-              <div style="margin-top:22px">
-                <div class="u-meta" style="text-transform:uppercase;letter-spacing:.04em;font-weight:750;margin-bottom:8px">Без отправленного КП · ${drafts.length}</div>
-                <div class="kp-list">
-                  ${drafts.slice(0, 30).map(d => `
-                    ${/* Серая точка у каждой строки ничего не сообщала. Этап — полоской
-                          слева и цветом названия, как на доске сделок (CRM_STATUS_COLOR):
-                          «Лид» и «Договор» отличаются с первого взгляда. Точку не красим —
-                          в списке отправленных выше она значит статус КП, а не этап. */""}
-                    <div class="kp-row kp-row--deal" style="--status-color:${CRM_STATUS_COLOR[d.crmStatus || 'Лид'] || 'var(--muted)'}">
-                      <div class="kp-row-main" onclick="app.openDeal('${d.id}')" title="Открыть сделку" style="cursor:pointer">
-                        <div class="kp-row-name">${escapeHtml(d.name || 'Без названия')}</div>
-                        ${/* Этап воронки называем этапом. Без этого слова строка
-                              спорила с заголовком над ней: под «Без отправленного
-                              КП» стояла сделка, подписанная «КП отправлено» — это
-                              её позиция в воронке, а не ссылка, ушедшая клиенту. */""}
-                        <div class="kp-row-sub">${d.client ? `${escapeHtml(d.client)} · ` : ''}этап <span class="kp-row-stage">«${escapeHtml(d.crmStatus || 'Лид')}»</span></div>
-                      </div>
-                      ${/* Сумма колонкой — как в списке отправленных КП выше:
-                            два списка стоят друг под другом и читаются вместе. */""}
-                      <span class="kp-row-sum">${money(d.total || 0)}</span>
-                      ${/* Кнопка тихая, заливку берёт у строки под курсором.
-                            Шесть залитых акцентом кнопок подряд — тот же случай,
-                            что в списке сделок, каталоге и админке: если кричат
-                            все строки, глазу не за что зацепиться (DESIGN.md §3
-                            про один акцент на экран). */""}
-                      <button class="btn small primary no-print kp-send-btn" onclick="event.stopPropagation();app.createClientPortal('${d.id}')" title="Создать и скопировать ссылку КП">Отправить КП</button>
-                    </div>`).join('')}
-                </div>
-              </div>
-            ` : ''}
+            ${/* Два разных списка вместо одного (сборка 511). Раньше одиннадцать сделок стояли
+                  подряд с одинаковой кнопкой «Отправить КП», и сделка «В работе» с полученным
+                  авансом звала к тому же, что и свежий лид. Теперь сверху те, кому КП правда
+                  пора отправить, а ушедшие дальше по воронке свёрнуты одной строкой. */""}
+            ${(() => {
+              const sum = (l) => l.reduce((s, d) => s + numberValue(d.total, 0), 0);
+              const bySum = (p, q) => numberValue(q.total, 0) - numberValue(p.total, 0);
+              const early = drafts.filter(d => ["Лид", "Бриф"].includes(d.crmStatus || "Лид")).sort(bySum);
+              const late = drafts.filter(d => !early.includes(d)).sort(bySum);
+              const row = (d, main) => `
+                <div class="kp-row kp-row--deal" style="--status-color:${CRM_STATUS_COLOR[d.crmStatus || "Лид"] || "var(--muted)"}">
+                  <div class="kp-row-main" onclick="app.openDeal('${d.id}')" title="Открыть сделку" style="cursor:pointer">
+                    <div class="kp-row-name">${escapeHtml(d.name || "Без названия")}</div>
+                    <div class="kp-row-sub" title="${escapeHtml([d.client, `этап «${d.crmStatus || "Лид"}»`].filter(Boolean).join(" · "))}">${d.client ? `${escapeHtml(d.client)} · ` : ""}этап <span class="kp-row-stage">«${escapeHtml(d.crmStatus || "Лид")}»</span></div>
+                  </div>
+                  <span class="kp-row-sum${numberValue(d.total, 0) ? "" : " is-none"}">${numberValue(d.total, 0) ? money(d.total) : "без сметы"}</span>
+                  ${main
+                    ? `<button class="btn small primary no-print kp-send-btn" onclick="event.stopPropagation();app.createClientPortal('${d.id}')" title="Создать и скопировать ссылку КП">Отправить КП</button>`
+                    : `<button class="icon-btn no-print" onclick="event.stopPropagation();app.createClientPortal('${d.id}')" title="Всё равно создать ссылку КП" aria-label="Создать ссылку КП: ${escapeHtml(d.name || "Без названия")}">${icon("link", 14)}</button>`}
+                </div>`;
+              return `
+                ${early.length ? `<section class="kp-drafts">
+                  <div class="kp-drafts-head"><h2>Пора отправить КП</h2><span>${early.length} ${plural(early.length, "сделка", "сделки", "сделок")}${sum(early) ? ` на ${money(sum(early))}` : ""}</span></div>
+                  <div class="kp-list">${early.slice(0, 30).map(d => row(d, true)).join("")}</div>
+                </section>` : ""}
+                ${late.length ? `<details class="kp-late"${_kpLateOpen || !early.length ? " open" : ""} ontoggle="app.setKpLateOpen(this.open)">
+                  <summary><span class="kp-late-title">Уже дальше по воронке, без ссылки КП</span><span class="kp-late-n">${late.length} · ${money(sum(late))}</span>${icon("chevron", 13)}</summary>
+                  <div class="kp-list">${late.slice(0, 30).map(d => row(d, false)).join("")}</div>
+                </details>` : ""}`;
+            })()}
           </div>`;
       }
 
@@ -20494,7 +20581,7 @@
                     <div class="u-meta" style="margin-top:2px">${customized ? 'Вопросы изменены под вас' : 'Стандартный набор вопросов'}</div>
                   </div>
                   <div class="toolbar no-print">
-                    <button class="btn small" onclick="app.openBriefEditor('${activeType}')" style="display:inline-flex;align-items:center;gap:6px">${icon('pencil', 14)} Редактировать вопросы</button>
+                    <button class="btn small" onclick="app.openBriefEditor('${activeType}')" style="display:inline-flex;align-items:center;gap:6px">${icon('pencil', 14)} Изменить вопросы</button>
                     <button class="btn small" onclick="app.previewBrief('${activeType}')" title="Открыть форму как клиент (новая вкладка)" style="display:inline-flex;align-items:center;gap:6px">${icon('eye', 14)} Предпросмотр</button>
                     ${typeMeta.custom ? `<button class="btn danger-quiet small" onclick="app.removeCustomBriefType('${activeType}')" title="Удалить свой бриф" aria-label="Удалить бриф «${escapeHtml(typeMeta.label)}»" style="display:inline-flex;align-items:center;gap:6px">${icon('trash', 14)}</button>` : ''}
                   </div>
@@ -20503,19 +20590,19 @@
                       стала кнопкой «нажмите, чтобы скопировать», а из адреса
                       показываем узнаваемое: домен и тип брифа. Целиком он всё
                       равно не помещался и обрывался многоточием. */""}
+                <div class="brief-link-row">
                 <button type="button" class="brief-link-box" onclick="app.copyBriefLink('${activeType}')"
                   title="Нажмите, чтобы скопировать ссылку для клиента">
                   <span style="flex-shrink:0;display:inline-flex;color:var(--muted)">${icon('link', 16)}</span>
                   <span class="brief-link-url">${escapeHtml(_briefLinkShort(link))}</span>
                   <span class="brief-link-hint">${icon('copy', 13)} Копировать</span>
                 </button>
+                <button class="btn small no-print brief-qr-btn" onclick="app.showBriefQR('${activeType}')" title="QR-код для ссылки: распечатать или показать с экрана">QR-код</button>
+                </div>
                 ${/* Отдельной кнопки «Копировать ссылку» больше нет: строка выше
                       сама и есть кнопка копирования, а две одинаковые кнопки
                       подряд только спорят друг с другом. */""}
-                <div class="toolbar no-print" style="margin-top:10px">
-                  <button class="btn small" onclick="app.showBriefQR('${activeType}')" title="QR-код для ссылки">QR-код</button>
-                  ${customized ? `<button class="btn danger-quiet small" onclick="app.resetBriefTemplate('${activeType}')" title="Вернуть стандартные вопросы">Сбросить вопросы</button>` : ''}
-                </div>
+                ${customized ? `<div class="toolbar no-print" style="margin-top:10px"><button class="btn danger-quiet small" onclick="app.resetBriefTemplate('${activeType}')" title="Вернуть стандартные вопросы">Сбросить вопросы</button></div>` : ''}
                 <div id="briefQrContainer" style="margin-top:14px;display:none;text-align:center"></div>
               </div>
             </div>
@@ -23253,7 +23340,7 @@
                 ` : `
                   <button class="btn primary small pkg-apply-btn" style="flex:1" onclick="event.stopPropagation();app.packageToEstimate('${pkg.id}')">В смету</button>
                   <button class="btn small" onclick="event.stopPropagation();app.copyPackageCalcLink('${pkg.id}')"
-                          title="Скопировать ссылку на расчёт по этому пакету для клиента">Ссылка клиенту</button>
+                          title="Скопировать ссылку на расчёт по этому пакету для клиента" aria-label="Скопировать ссылку на расчёт для клиента">Ссылка</button>
                 `}
                 ${/* Звезда — иконкой, как на карточке каталога: повторяется на каждой
                       из 45 карточек. Редкие действия («Скрыть», «Удалить») — в «⋮»
@@ -24135,6 +24222,9 @@
       function _catalogSpy(force) {
         const blocks = document.querySelectorAll(".catalog-block");
         if (force) _spyPin = force;
+        // Строка поиска бывает в один ряд и в два: шапка блока прилипает ровно под ней.
+        const bar = document.querySelector(".catalog-body-main > .catalog-toolbar");
+        if (bar && blocks.length && getComputedStyle(bar).position === "sticky") bar.parentElement.style.setProperty("--cat-bar", `${62 + bar.offsetHeight - 1}px`);
         const atBottom = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 4;
         let cur = force || (atBottom && _spyPin && document.querySelector(`.catalog-block[data-block="${CSS.escape(_spyPin)}"]`) ? _spyPin : "");
         if (!cur && blocks.length) {
@@ -24691,18 +24781,12 @@
                   этап. Кнопка остаётся для клавиатуры и экранного диктора. */""}
             <div class="stage-header stage-header--toggle" onclick="if(!event.target.closest('button, a, input, select'))app.toggleStageCollapse('${stage.id}')">
               <div class="stage-header-left">
-                <div class="stage-color-bar" style="background:${color}"></div>
                 <div class="stage-header-text">
-                  ${/* Значок этапа — по его id, в цвете самого этапа. Иконки нет в
-                        данных: этапы редактируются и заводятся свои, поэтому карта
-                        только для пяти стандартных, а у своих остаётся цветная
-                        полоска слева — она и так есть у всех. Значок не заменяет
-                        полоску, а даёт этапу узнаваемый знак: в длинной смете
-                        глаз ищет «где съёмка» и «где постпродакшн», а не читает
-                        подряд четыре заголовка. */""}
-                  ${/* Название — цветом этапа, но с примесью цвета текста темы: жёлтая
+                  ${/* Значок этапа в плашке его цвета. У заведённых своих значка нет — у них
+                        цветная точка. Полоса слева (до 511) повторяла тот же цвет третий раз.
+                        Название — цветом этапа с примесью цвета текста темы: жёлтая
                         «Подготовка» чистым #f6bd3a на светлом фоне почти не читалась. */""}
-                  <h2 style="color:color-mix(in srgb, ${color} 72%, var(--text))">${STAGE_ICONS[stage.id] ? `<span class="stage-h2-ico" style="background:color-mix(in srgb, ${color} 16%, transparent);color:${color}">${icon(STAGE_ICONS[stage.id], 14)}</span>` : ""}${escapeHtml(stage.name)}</h2>
+                  <h2 style="color:color-mix(in srgb, ${color} 72%, var(--text))"><span class="stage-h2-ico" style="background:color-mix(in srgb, ${color} 16%, transparent);color:${color}">${STAGE_ICONS[stage.id] ? icon(STAGE_ICONS[stage.id], 14) : `<i class="stage-h2-dot"></i>`}</span>${escapeHtml(stage.name)}</h2>
                   <div class="stage-header-meta">
                     ${escapeHtml(stage.desc || "")}
                     · <strong>${mainCount}</strong> позиц.${optionalCount ? ` · <strong>${optionalCount}</strong> опц.` : ""}
@@ -24738,7 +24822,7 @@
       }
 
       // stageColor больше не принимается: он красил капсулу раздела, а её убрали как
-      // повтор заголовка группы. Цвет этапа и так стоит полосой слева от группы.
+      // повтор заголовка группы: цвет этапа виден по значку и названию над строками.
       function renderEstimateLine(id) {
         const itemData = findItem(id, true);
         const line = state.selected[id];
@@ -24826,7 +24910,7 @@
 
         return `
           <article class="item${line.optional ? " optional" : ""}${collapsed ? " is-collapsed" : ""}" data-line="${escapeHtml(id)}" ondragstart="app.dragStart(event,'${id}')" ondragover="app.dragOver(event,'${id}')" ondragleave="app.dragLeaveLine(event)" ondrop="app.dropOn(event,'${id}')" ondragend="app.dragEndLine(event)">
-            <div class="item-top">
+            <div class="item-top"${collapsed ? ` onclick="if(!event.target.closest('button,a,input,.drag-handle'))app.toggleLineCollapse('${id}')"` : ""}>
               <div style="display:flex;gap:12px;flex:1;min-width:0">
         ${dragHandleHtml({ title: "Потяните, чтобы переставить позицию", attrs: `onmousedown="this.closest('.item').draggable=true" onmouseup="this.closest('.item').draggable=false"` })}
                 ${(() => {
@@ -24837,7 +24921,15 @@
                   return grp ? `<span class="line-ico" title="${escapeHtml(grp.label)}" aria-hidden="true">${iconBadge(grp.ic, grp.color, 32)}</span>` : "";
                 })()}
                 <div class="u-flex1-min0">
-                  <input class="line-name-input" type="text" data-autosave data-scope="line" data-id="${id}" data-key="lineName" value="${escapeHtml(line.lineName || "")}" placeholder="${escapeHtml(itemData.name)}" title="Нажми, чтобы переименовать позицию" style="color:var(--text);font-weight:750;font-size:15px">
+                  ${/* В свёрнутой строке название — кнопка «открыть»: поле ввода здесь ловило
+                        нажатие, и на телефоне вместо позиции выезжала клавиатура. */""}
+                  ${collapsed ? `<button type="button" class="line-name-input line-name-open" onclick="app.toggleLineCollapse('${id}')" aria-expanded="false" title="Открыть позицию">${escapeHtml(line.lineName || itemData.name || "")}</button>` : `<input class="line-name-input" type="text" data-autosave data-scope="line" data-id="${id}" data-key="lineName" value="${escapeHtml(line.lineName || "")}" placeholder="${escapeHtml(itemData.name)}" title="Нажмите, чтобы переименовать позицию" style="color:var(--text);font-weight:750;font-size:15px">`}
+                  ${collapsed ? (() => {
+                    const how = lineFormulaText(id), who = (state.companyTeam || []).find(m => m.id === line.assigneeId);
+                    const v = who ? clientAvatarParts(who) : null;
+                    return `${how ? `<span class="line-how" title="${escapeHtml(how)}">${escapeHtml(how)}</span>` : ""}
+                    ${who ? `<span class="client-avatar line-who no-print" style="--av:var(--tint-${v.hue})" title="Ответственный: ${escapeHtml(who.name)}">${escapeHtml(v.initials)}</span>` : ""}`;
+                  })() : ""}
                   ${(() => {
                     // Разложено по датам — показываем диапазон и число смен, иначе дату позиции.
                     const wd = countKey ? (line.workDates || []).filter(_isoDay) : [];
@@ -24846,7 +24938,7 @@
                       const range = wd.length > 1 ? `${_shortDay(wd[0])} – ${_shortDay(wd[wd.length - 1])}` : _shortDay(wd[0]);
                       return `<div class="line-date-meta no-print" title="Даты меняются в блоке «по датам» внутри позиции">${icon("calendar", 12)} ${escapeHtml(range)} · ${escapeHtml(unitCount(wd.length, u))}</div>`;
                     }
-                    return _isoDay(line.date) ? `<div class="line-date-meta no-print" title="День работы по позиции. Меняется в поле «Дата»">${icon("calendar", 12)} ${escapeHtml(_longDate(new Date(line.date + "T00:00:00")))}</div>` : "";
+                    return _isoDay(line.date) ? `<div class="line-date-meta no-print" title="День работы по позиции. Меняется в поле «Дата»">${icon("calendar", 12)} ${escapeHtml(collapsed ? _shortDay(line.date) : _longDate(new Date(line.date + "T00:00:00")))}</div>` : "";
                   })()}
                   ${!collapsed ? `<textarea class="line-desc-input" data-autosave data-scope="line" data-id="${id}" data-key="editedDesc" placeholder="${escapeHtml(itemData.desc)}" title="Нажми чтобы отредактировать описание" style="color:var(--muted);font-size:12px">${escapeHtml(line.editedDesc || "")}</textarea>` : ""}
 
@@ -24918,7 +25010,9 @@
               </div>
             </div>
 
-            <div class="line-details ${collapsed ? "line-details-collapsed" : ""}">
+            ${/* Поля свёрнутой позиции не рисуем вовсе: у сметы из 21 позиции это 200 полей и
+                  списков, из-за которых сделка открывалась почти секунду. */""}
+            ${collapsed ? "" : `<div class="line-details">
               ${lineBillModesAllowed(itemData, line) ? (() => {
                 // «Как считать» — одна позиция вместо «Монтаж ролика» и «Монтажёр —
                 // смена» по отдельности (владелец 29.09.2026: «чтобы не путались»).
@@ -24979,7 +25073,7 @@
                   </div>
                 </div>
               </details>
-            </div>
+            </div>`}
 
           </article>
         `;
@@ -26165,7 +26259,7 @@
               const tile = (seg, cls, label, value, sub) => `
                 <button type="button" class="cal-sum-tile ${cls}${clientsSeg === seg && seg !== "all" ? " is-on" : ""}" aria-pressed="${clientsSeg === seg}"
                   onclick="app.setClientsSeg('${clientsSeg === seg ? "all" : seg}')">
-                  <span class="cal-sum-lbl"><i></i>${label}</span><b title="${escapeHtml(value)}">${value}</b><small title="${escapeHtml(sub)}">${sub}</small>
+                  <span class="cal-sum-lbl">${statIc(label)}<span>${label}</span></span><b title="${escapeHtml(value)}">${value}</b><small title="${escapeHtml(sub)}">${sub}</small>
                 </button>`;
               return `<div class="cal-summary clients-summary">
                 ${tile("all", "is-task", "Клиенты", String(clients.length), fresh ? `${fresh} ${plural(fresh, "новый", "новых", "новых")} в этом месяце` : `${withDeals} со сделками`)}
@@ -26317,7 +26411,7 @@
         const contact = (href, ic, label, title) => `<a class="btn small client-contact-btn" href="${escapeHtml(href)}" ${href.startsWith("http") ? 'target="_blank" rel="noopener"' : ""} title="${escapeHtml(title)}">${ic}<span>${label}</span></a>`;
         const tile = (cls, label, value, sub) => `
           <div class="cal-sum-tile is-static ${cls}">
-            <span class="cal-sum-lbl"><i></i>${label}</span><b title="${escapeHtml(value)}">${value}</b><small title="${escapeHtml(sub)}">${sub}</small>
+            <span class="cal-sum-lbl">${statIc(label)}<span>${label}</span></span><b title="${escapeHtml(value)}">${value}</b><small title="${escapeHtml(sub)}">${sub}</small>
           </div>`;
 
         const свежиеСверху = (arr) => arr.slice().sort((x, y) => String(y.updatedAt || "").localeCompare(String(x.updatedAt || "")));
@@ -26425,124 +26519,6 @@
                 </div>
               </aside>
             </div>
-          </div>
-        `;
-      }
-
-      function filteredProjects() {
-        let projects = [...(state.savedProjects || [])];
-
-        if (state.projectFilter !== "all") {
-          projects = projects.filter(project => project.crmStatus === state.projectFilter || project.status === state.projectFilter);
-        }
-
-        if (state.projectSort === "updatedDesc") projects.sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt));
-        if (state.projectSort === "deadlineAsc") projects.sort((a, b) => String(a.deadline || "9999").localeCompare(String(b.deadline || "9999")));
-        if (state.projectSort === "totalDesc") projects.sort((a, b) => numberValue(b.total, 0) - numberValue(a.total, 0));
-        if (state.projectSort === "profitDesc") projects.sort((a, b) => numberValue(b.profit, 0) - numberValue(a.profit, 0));
-
-        return projects;
-      }
-
-      function renderProjects() {
-        const projects = filteredProjects();
-        // Пагинация — как в списке сделок и каталоге: лимит сбрасывается при смене
-        // фильтра/сортировки, иначе после сужения выборки кнопка «показать ещё»
-        // осталась бы взведённой на прошлый набор.
-        const _projKey = String(state.projectFilter || "") + "|" + String(state.projectSort || "");
-        if (_projKey !== _projectsLimitKey) { _projectsLimitKey = _projKey; _projectsVisibleLimit = PROJECTS_PAGE_SIZE; }
-        const pagedProjects = projects.slice(0, _projectsVisibleLimit);
-        const projHiddenCount = projects.length - pagedProjects.length;
-
-        return `
-          <div class="panel">
-            <div class="section-title">
-              <div>
-                <h1>Сохранённые проекты</h1>
-                <p>Сохраняй разные проекты с полным снимком сметы, задач, финансов, команды и настроек.</p>
-              </div>
-
-              <div class="toolbar no-print">
-                ${(state.savedProjects || []).length ? `
-                  <button class="btn primary" onclick="app.saveCurrentProject()">Сохранить текущий</button>
-                  <button class="btn" onclick="app.newProject()">Новый проект</button>
-                ` : ""}
-              </div>
-            </div>
-
-            <div class="grid three" style="margin-bottom:16px">
-              ${field("Фильтр", `
-                <select onchange="app.setProjectFilter(this.value)">
-                  ${optionValueHtml("all", "Все проекты", state.projectFilter)}
-                  ${CRM_STATUSES.map(x => optionValueHtml(x, x, state.projectFilter)).join("")}
-                  ${["Черновик", "Отправлено", "На согласовании", "Согласовано", "В работе", "Завершено"].map(x => optionValueHtml(x, x, state.projectFilter)).join("")}
-                </select>
-              `)}
-              ${field("Сортировка", `
-                <select onchange="app.setProjectSort(this.value)">
-                  ${optionValueHtml("updatedDesc", "Сначала обновлённые", state.projectSort)}
-                  ${optionValueHtml("deadlineAsc", "По дедлайну", state.projectSort)}
-                  ${optionValueHtml("totalDesc", "По сумме", state.projectSort)}
-                  ${optionValueHtml("profitDesc", "По прибыли", state.projectSort)}
-                </select>
-              `)}
-              ${field("Найдено", `<input readonly value="${projects.length}">`)}
-            </div>
-
-            <div class="grid three">
-              ${pagedProjects.length ? pagedProjects.map(project => `
-                <article class="project-card">
-                  <div class="line-head">
-                    <div>
-                      <h3>${escapeHtml(project.name)}</h3>
-                      <p>${escapeHtml(project.client || "Клиент не указан")}</p>
-                    </div>
-                    <span class="status-pill">${escapeHtml(project.crmStatus || project.status)}</span>
-                  </div>
-
-                  <div class="badges">
-                    <span class="badge">${escapeHtml(project.city || "")}</span>
-                    <span class="badge">Обновлён: ${formatDate(project.updatedAt)}</span>
-                    ${project.deadline ? `<span class="badge">Дедлайн: ${formatDate(project.deadline)}</span>` : ""}
-                    <span class="badge">Приоритет: ${escapeHtml(project.priority || "")}</span>
-                  </div>
-
-                  <div class="metric-grid">
-                    <div class="metric"><span>Итого</span><strong>${money(project.total)}</strong></div>
-                    <div class="metric"><span>Оплачено</span><strong>${money(project.paid)}</strong></div>
-                    <div class="metric"><span>Прибыль</span><strong>${money(project.profit)}</strong></div>
-                  </div>
-
-                  <div class="toolbar no-print" style="margin-top:14px">
-                    <button class="btn primary" onclick="app.loadSavedProject('${project.id}')">Открыть</button>
-                    <button class="btn" onclick="app.duplicateSavedProject('${project.id}')">Копия</button>
-                    <button class="btn" onclick="app.repeatSavedProject('${project.id}')" title="Копия для регулярного клиента: дедлайн на месяц позже, статус «Лид»">${icon("refresh", 14)} Повторить</button>
-                    <button class="btn danger-quiet" onclick="app.deleteSavedProject('${project.id}')">${TRASH_SVG} Удалить</button>
-                  </div>
-                </article>
-              `).join("") : (state.projectFilter !== "all"
-                ? emptyState({
-                    icon: "search",
-                    title: `Нет проектов в статусе «${escapeHtml(state.projectFilter)}»`,
-                    style: "grid-column:1/-1",
-                    cta: { label: "Показать все", onclick: "app.setProjectFilter('all')", variant: "" }
-                  })
-                : emptyState({
-                    icon: "box",
-                    title: "Сохранённых проектов пока нет",
-                    text: "Сохраните текущий проект вместе со сметой, задачами, финансами и командой.",
-                    style: "grid-column:1/-1",
-                    cta: [
-                      { label: "Сохранить текущий", onclick: "app.saveCurrentProject()" },
-                      { label: "Новый проект", onclick: "app.newProject()", variant: "" }
-                    ]
-                  }))}
-            </div>
-
-            ${projHiddenCount > 0 ? `
-              <div class="toolbar no-print" style="justify-content:center;margin-top:16px">
-                <button class="btn" onclick="app.projectsShowMore()">Показать ещё ${Math.min(PROJECTS_PAGE_SIZE, projHiddenCount)} · осталось ${projHiddenCount}</button>
-              </div>` : ""}
           </div>
         `;
       }
@@ -26692,7 +26668,7 @@
                 const on = (k) => (k === "done" ? statusFilter === "Готово" && !dueFilter : dueFilter === k);
                 const tile = (k, cls, lbl, n, sub, action) => `
                   <button type="button" class="cal-sum-tile ${cls}${on(k) ? " is-on" : ""}${n ? "" : " is-zero"}" aria-pressed="${on(k)}" onclick="${action}">
-                    <span class="cal-sum-lbl"><i></i>${lbl}</span><b>${n}</b><small title="${escapeHtml(sub)}">${sub}</small>
+                    <span class="cal-sum-lbl">${statIc(lbl)}<span>${lbl}</span></span><b>${n}</b><small title="${escapeHtml(sub)}">${sub}</small>
                   </button>`;
                 return tile("all", "is-task", "Всего", total, "активные и готовые", "app.setGlobalTaskDue('');app.setGlobalTaskFilter('status','active')")
                   + tile("today", "is-exp", "На сегодня", dueToday, dueToday ? "показать" : "на сегодня ничего", `app.setGlobalTaskDue('${dueFilter === "today" ? "" : "today"}')`)
@@ -27679,14 +27655,14 @@
 
               <div class="fin-summary-grid">
                 <div class="fin-card"${f.budgetOnly ? ` title="Смета не разбита на позиции, сумма задана целиком"` : ""}>
-                  <h3>${f.budgetOnly ? "Бюджет сделки" : "Бюджет (смета)"}</h3>
+                  <h3>${statIc("Бюджет")}${f.budgetOnly ? "Бюджет сделки" : "Бюджет (смета)"}</h3>
                   <div class="fin-amount">${noEstimate ? dash : money(f.estimateTotal)}</div>
                   ${noEstimate
                     ? `<div class="fin-sub">Сметы пока нет${inDeal ? ` · <button class="u-linkbtn no-print" onclick="app.setDealView('estimate')">собрать</button>` : ""}</div>`
                     : `<div class="fin-sub">аванс 50%: ${money(half)}</div>`}
                 </div>
                 <div class="fin-card ${noEstimate && !f.paid ? "" : "income-card"}">
-                  <h3>Оплачено</h3>
+                  <h3>${statIc("Оплачено")}Оплачено</h3>
                   <div class="fin-amount">${noEstimate && !f.paid ? dash : money(f.paid)}</div>
                   ${noEstimate && !f.paid
                     ? `<div class="fin-sub">Платежей ещё не было</div>`
@@ -27697,13 +27673,13 @@
                 </div>
                 ${/* Пустая полоса оплаты убрана вместе с процентом: она рисует шкалу
                       прогресса там, где прогресса не существует. */""}
-                <div class="fin-card ${noEstimate ? "" : f.debt > 0 ? "expense-card" : "income-card"}">
-                  <h3>Долг</h3>
+                <div class="fin-card ${noEstimate ? "" : f.debt > 0 ? "debt-card" : "income-card"}">
+                  <h3>${statIc("Долг")}Долг</h3>
                   <div class="fin-amount" style="color:${noEstimate ? "var(--muted)" : f.debt > 0 ? "var(--text-warning)" : "var(--text-success)"}">${noEstimate ? dash : money(f.debt)}</div>
                   <div class="fin-sub">${noEstimate ? "Счёт ещё не выставлен" : f.debt > 0 ? "Ожидаем" : "Закрыто"}</div>
                 </div>
                 <div class="fin-card expense-card" title="План: начислено (себестоимость строк сметы + выплаты команде + расходы). Факт: уже выплачено">
-                  <h3>Расходы <span class="fin-tag">план</span></h3>
+                  <h3>${statIc("Расходы")}Расходы <span class="fin-tag">план</span></h3>
                   <div class="fin-amount">${money(f.totalExpenses)}</div>
                   <div class="fin-sub">
                     ${f.totalExpensesPaid !== f.totalExpenses ? `<span>факт (выплачено): ${money(f.totalExpensesPaid)}</span><br>` : ""}
@@ -27717,7 +27693,7 @@
                   </div>
                 </div>
                 <div class="fin-card ${noEstimate && noMoney ? "" : "profit-card"}" title="План: прибыль по начисленным затратам. Факт: по выплаченным. Пока команде и подрядчикам выплачено не всё, факт обычно выше плана">
-                  <h3>Прибыль <span class="fin-tag">план</span></h3>
+                  <h3>${statIc("Прибыль")}Прибыль <span class="fin-tag">план</span></h3>
                   <div class="fin-amount">${noEstimate && noMoney ? dash : money(f.profit)}</div>
                   ${/* «0 %» маржи при отсутствии и доходов, и расходов — не оценка
                         сделки, а деление нуля на ноль, показанное как результат. */""}
@@ -27927,25 +27903,24 @@
             <div class="section-title">
               <div>
                 <h1>${h1Icon("team")}Команда проекта</h1>
-                <p>Ставки и выплаты участников по этому проекту.</p>
-              </div>
-              <div class="toolbar no-print">
-                ${state.team.length ? `<button class="btn primary" onclick="app.createTeamMember()">${icon("plus", 13)} Участник вручную</button>` : ""}
+                <p>Кто работает на проекте и сколько ему заплатить.</p>
               </div>
             </div>
 
-            ${(state.companyTeam || []).length ? `
-              <div class="calc-box no-print" style="margin-bottom:18px">
-                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-                  <label style="font-size:12px;color:var(--muted);font-weight:750;white-space:nowrap">Добавить из команды:</label>
-                  <select id="rosterAddSelect" style="flex:1;min-width:180px">
-                    <option value="">Выбрать участника…</option>
-                    ${state.companyTeam.map(m => `<option value="${escapeHtml(m.id)}">${escapeHtml(m.role ? m.name + ", " + m.role : m.name)}</option>`).join("")}
-                  </select>
-                  <button class="btn primary small" onclick="app.addTeamMemberFromRoster(document.getElementById('rosterAddSelect').value)">Добавить</button>
-                </div>
-              </div>
-            ` : ""}
+            ${/* Люди из справочника — кнопками, а не списком «Выбрать участника» и отдельной
+                  кнопкой «Добавить»: один тап вместо трёх, и видно, кого ещё можно позвать. */""}
+            ${(() => {
+              const free = (state.companyTeam || []).filter(m => !state.team.some(t => t.companyTeamId === m.id || (!t.companyTeamId && t.name === m.name)));
+              if (!state.team.length && !free.length) return "";
+              return `<div class="team-add no-print">
+                ${free.length ? `<span class="team-add-lbl">Добавить:</span>` : ""}
+                ${free.slice(0, 12).map(m => { const v = clientAvatarParts(m); return `
+                  <button type="button" class="team-add-btn" onclick="app.addTeamMemberFromRoster('${m.id}')" title="Добавить в проект: ${escapeHtml(m.role ? m.name + ", " + m.role : m.name)}">
+                    <span class="client-avatar" style="--av:var(--tint-${v.hue})" aria-hidden="true">${escapeHtml(v.initials)}</span>${escapeHtml(m.name)}
+                  </button>`; }).join("")}
+                <button type="button" class="team-add-btn is-new" onclick="app.createTeamMember()">${icon("plus", 12)} Новый человек</button>
+              </div>`;
+            })()}
 
             ${/* Три счётчика с однозначным числом растягивались на треть страницы
                   каждый — та же правка, что и в «Задачах». */""}
@@ -27958,34 +27933,34 @@
               const roles = new Set(state.team.map(m => String(m.role || "").trim()).filter(Boolean)).size;
               return `<div class="grid three tiles-compact team-tiles">
                 <div class="fin-card profit-card">
-                  <h3>Участников</h3>
+                  <h3>${statIc("Участников")}Участников</h3>
                   <div class="fin-amount">${state.team.length}</div>
                   <div class="fin-sub">${state.team.length ? (roles ? `${roles} ${plural(roles, "роль", "роли", "ролей")}` : "роли не указаны") : "пока никого"}</div>
                 </div>
                 <div class="fin-card ${f.teamPayoutsPaid > 0 ? "income-card" : ""}">
-                  <h3>Выплачено</h3>
+                  <h3>${statIc("Выплачено")}Выплачено</h3>
                   <div class="fin-amount" style="color:${f.teamPayoutsPaid > 0 ? "var(--text-success)" : "var(--muted)"}">${money(f.teamPayoutsPaid)}</div>
                   ${f.teamPayouts > 0
                     ? `<div class="fin-sub">${pct}% от ${money(f.teamPayouts)}</div><div class="deal-pay-bar" style="margin-top:8px;width:100%"><div class="deal-pay-fill" style="width:${pct}%"></div></div>`
                     : `<div class="fin-sub">ставки не заданы</div>`}
                 </div>
-                <div class="fin-card ${left > 0 ? "expense-card" : ""}">
-                  <h3>Остаток</h3>
+                <div class="fin-card ${left > 0 ? "debt-card" : ""}">
+                  <h3>${statIc("Остаток")}Остаток</h3>
                   <div class="fin-amount" style="color:${left > 0 ? "var(--text-warning)" : "var(--muted)"}">${money(left)}</div>
                   <div class="fin-sub">${left > 0 ? "к выплате команде" : f.teamPayouts > 0 ? "всё выплачено" : "нечего выплачивать"}</div>
                 </div>
               </div>`;
             })()}
 
-            <div class="grid three" style="margin-top:18px">
+            <div class="team-rows">
               ${state.team.length ? state.team.map(renderTeamCard).join("") : emptyState({
                 icon: "users",
                 title: "Команда пока не добавлена",
                 text: (state.companyTeam || []).length
-                  ? "Выберите людей из справочника выше или заведите участника вручную."
+                  ? "Нажмите на имя выше, чтобы позвать человека в проект."
                   : "Добавьте участников проекта, и здесь появятся их ставки и выплаты.",
                 style: "grid-column:1/-1",
-                cta: { label: "Участник вручную", ic: "plus", onclick: "app.createTeamMember()" }
+                cta: { label: "Новый человек", ic: "plus", onclick: "app.createTeamMember()" }
               })}
             </div>
           </div>
@@ -27998,68 +27973,87 @@
         const remaining = Math.max(0, payout - paidAmount);
         const paidPct = payout > 0 ? Math.round(paidAmount / payout * 100) : 0;
         const isFullyPaid = paidAmount >= payout && payout > 0;
-        const statusColor = isFullyPaid ? "var(--green)" : paidAmount > 0 ? "var(--yellow)" : "var(--muted)";
 
+        // Человек из справочника правится в своём окне (имя общее со всеми сделками);
+        // заведённый только здесь, старый, — прямо в строке.
+        const linked = (state.companyTeam || []).some(m => m.id === member.companyTeamId);
+        const { initials, hue } = clientAvatarParts(member);
+        const inp = (key, label, value, attrs) => `<label class="team-row-f"><small>${label}</small><input data-autosave data-scope="team" data-id="${member.id}" data-key="${key}" value="${escapeHtml(value)}" ${attrs || ""}></label>`;
         return `
-          <article class="team-card">
-            ${field("Имя", `<input data-autosave data-scope="team" data-id="${member.id}" data-key="name" value="${escapeHtml(member.name)}">`)}
-
-            <div class="grid two" style="margin-top:10px">
-              ${field("Роль", `<input data-autosave data-scope="team" data-id="${member.id}" data-key="role" value="${escapeHtml(member.role)}">`)}
-              ${field("Ставка/час", `<input type="number" data-autosave data-scope="team" data-id="${member.id}" data-key="rate" value="${escapeHtml(member.rate)}" placeholder="0">`)}
+          <article class="team-row">
+            <div class="team-row-who">
+              <span class="client-avatar" style="--av:var(--tint-${hue})" aria-hidden="true">${escapeHtml(initials)}</span>
+              ${linked ? `<div class="client-card-id">
+                <h3><button type="button" class="card-name-btn" onclick="app.openTeamModal('${member.companyTeamId}')" title="Изменить данные человека">${escapeHtml(member.name)}</button></h3>
+                <p>${[member.role ? escapeHtml(member.role) : "", numberValue(member.rate, 0) ? `ставка ${money(member.rate)}` : ""].filter(Boolean).join(" · ") || "роль не указана"}</p>
+              </div>` : `<div class="team-row-legacy">${inp("name", "Имя", member.name)}${inp("role", "Роль", member.role)}</div>`}
             </div>
-
-            <div style="margin-top:14px;padding:12px;background:var(--panel2);border-radius:12px;border:1px solid var(--line)">
-              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
-                <span style="font-size:12px;font-weight:750;color:var(--muted);text-transform:uppercase;letter-spacing:.04em">Выплата</span>
-                <span style="font-size:12px;font-weight:700;color:${statusColor}">
-         ${isFullyPaid ? "✓ Оплачено полностью" : paidAmount > 0 ? `${paidPct}% выплачено` : "Не выплачено"}
+            <div class="team-row-money">
+              ${inp("payout", "Заплатить, ₽", payout || "", `type="number" min="0" placeholder="0"`)}
+              ${inp("paidAmount", "Уже выдано, ₽", paidAmount || "", `type="number" min="0" placeholder="0"`)}
+              <div class="team-row-state">
+                <span class="team-row-left ${isFullyPaid ? "is-ok" : paidAmount > 0 ? "is-part" : ""}">${payout <= 0 ? "сумма не указана" : isFullyPaid ? `${icon("check", 12)} выплачено` : `осталось ${money(remaining)}`}</span>
+                <span class="team-row-quick no-print">${payout > 0 ? `
+                  ${paidAmount < Math.round(payout * 0.5) ? `<button class="btn small" onclick="app.updateTeamMember('${member.id}','paidAmount',${Math.round(payout * 0.5)})" title="Отметить половину: ${money(Math.round(payout * 0.5))}">50%</button>` : ""}
+                  ${!isFullyPaid ? `<button class="btn small" onclick="app.updateTeamMember('${member.id}','paidAmount',${payout})" title="Отметить всю сумму: ${money(payout)}">Выдано всё</button>` : `<button class="btn small" onclick="app.updateTeamMember('${member.id}','paidAmount',0)" title="Снять отметку о выплате">Сбросить</button>`}` : ""}
                 </span>
               </div>
-
-              <div class="grid two" style="gap:8px;margin-bottom:10px">
-                ${field("Сумма выплаты, ₽", `<input type="number" data-autosave data-scope="team" data-id="${member.id}" data-key="payout" value="${payout}" placeholder="0" style="font-weight:700">`)}
-                ${field("Выплачено, ₽", `<input type="number" data-autosave data-scope="team" data-id="${member.id}" data-key="paidAmount" value="${paidAmount}" placeholder="0">`)}
-              </div>
-
-              ${payout > 0 ? `
-                <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
-                  <span class="u-meta">Быстро:</span>
-                  <button class="btn small no-print" onclick="app.updateTeamMember('${member.id}','paidAmount',${Math.round(payout * 0.5)})" title="50% предоплата">50%</button>
-                  <button class="btn small no-print" onclick="app.updateTeamMember('${member.id}','paidAmount',${payout})" title="Выплатить полностью">100%</button>
-                  ${paidAmount > 0 ? `<button class="btn small no-print" onclick="app.updateTeamMember('${member.id}','paidAmount',0)" title="Сбросить">Сброс</button>` : ""}
-                  ${remaining > 0 && paidAmount > 0 ? `<span style="font-size:12px;color:var(--text-danger);font-weight:700;margin-left:auto">Остаток: ${money(remaining)}</span>` : ""}
-                </div>
-
-                <div style="margin-top:8px;height:4px;background:var(--line);border-radius:99px;overflow:hidden">
-                  <div style="height:100%;width:${paidPct}%;background:${statusColor};border-radius:99px;transition:width .3s"></div>
-                </div>
-              ` : ""}
             </div>
-
-            <div class="mt-10">
-              ${field("Заметка", `<textarea data-autosave data-scope="team" data-id="${member.id}" data-key="note" style="min-height:52px">${escapeHtml(member.note)}</textarea>`)}
-            </div>
-
-            <div class="toolbar no-print" style="margin-top:10px">
-              <button class="btn danger-quiet small" onclick="app.deleteTeamMember('${member.id}')">${TRASH_SVG} Удалить</button>
-            </div>
+            <div class="team-row-note">${inp("note", "Заметка", member.note, `placeholder="Смены, условия, реквизиты"`)}</div>
+            <button class="icon-btn danger team-row-del no-print" onclick="app.deleteTeamMember('${member.id}')" title="Убрать из проекта" aria-label="Убрать из проекта: ${escapeHtml(member.name)}">${icon("trash", 14)}</button>
+            ${payout > 0 ? `<span class="team-row-bar" aria-hidden="true"><i style="width:${Math.min(100, paidPct)}%"></i></span>` : ""}
           </article>
         `;
       }
 
+      /* Чем занят каждый: живые сделки (в команде сделки или ответственный на строке
+         сметы), открытые задачи, просрочка и невыплаченное. Один проход по сделкам на
+         весь раздел: на карточку по проходу это было бы люди × сделки. */
+      function _teamLoadMap() {
+        const today = todayIso(), map = {}, byName = {};
+        (state.companyTeam || []).forEach(m => {
+          map[m.id] = { deals: [], tasks: 0, overdue: 0, due: 0 };
+          byName[String(m.name || "").trim().toLowerCase()] = m.id;
+        });
+        const idOf = (id, name) => map[id] ? id : byName[String(name || "").trim().toLowerCase()];
+        (state.savedProjects || []).forEach(p => {
+          const live = !!state.activeProjectId && p.id === state.activeProjectId;
+          const status = p.crmStatus || "", snap = p.snapshot || {};
+          const on = new Set();
+          (live ? state.team : snap.team || []).forEach(t => {
+            const id = idOf(t.companyTeamId, t.name);
+            if (!id) return;
+            on.add(id);
+            if (status !== CRM_ARCHIVED) map[id].due += Math.max(0, numberValue(t.payout, 0) - numberValue(t.paidAmount, 0));
+          });
+          Object.values((live ? state.selected : snap.selected) || {}).forEach(l => { if (l && map[l.assigneeId]) on.add(l.assigneeId); });
+          if (isDealInactive(status)) return;
+          on.forEach(id => map[id].deals.push({ id: p.id, name: p.name || "Без названия", deadline: (live ? state.project.deadline : p.deadline) || "" }));
+        });
+        _collectAllTasks().forEach(r => {
+          if (r.dealClosed || r.task.status === "Готово") return;
+          const id = idOf("", r.task.assignee);
+          if (!id || !String(r.task.assignee || "").trim()) return;
+          map[id].tasks++;
+          if (r.task.deadline && r.task.deadline < today) map[id].overdue++;
+        });
+        Object.values(map).forEach(x => x.deals.sort((p, q) => String(p.deadline || "9").localeCompare(String(q.deadline || "9"))));
+        return map;
+      }
+
       function renderCompanyTeam() {
         const allTeam = state.companyTeam || [];
+        const load = _teamLoadMap();
+        const segOk = { busy: x => x.deals.length > 0, tasks: x => x.tasks > 0, overdue: x => x.overdue > 0, due: x => x.due > 0 };
+        if (!segOk[_teamSeg] || allTeam.length < 2) _teamSeg = "all";
 
-        /* Карточка участника — это форма с шестью полями, а не строка списка: на
-           телефоне сорок человек давали 27 экранов подряд (замер 17.08), на десктопе
-           7,7. Режем порциями и даём поиск — как в клиентах, договорах и задачах. */
+        /* Режем порциями и даём поиск — как в клиентах, договорах и задачах. */
         const teamQuery = (state.companyTeamSearch || "").trim().toLowerCase();
-        const team = teamQuery
-          ? allTeam.filter(m => `${m.name || ""} ${m.role || ""} ${m.phone || ""} ${m.email || ""} ${m.note || ""}`.toLowerCase().includes(teamQuery))
-          : allTeam;
+        const team = (teamQuery
+          ? allTeam.filter(m => `${m.name || ""} ${m.role || ""} ${m.phone || ""} ${m.tg || ""} ${m.note || ""}`.toLowerCase().includes(teamQuery))
+          : allTeam).filter(m => _teamSeg === "all" || segOk[_teamSeg](load[m.id]));
 
-        const _tmKey = teamQuery;
+        const _tmKey = teamQuery + "|" + _teamSeg;
         if (_tmKey !== _teamLimitKey) { _teamLimitKey = _tmKey; _teamVisibleLimit = TEAM_PAGE_SIZE; }
         const shownTeam = team.slice(0, _teamVisibleLimit);
         const teamHidden = team.length - shownTeam.length;
@@ -28073,12 +28067,29 @@
                       пришли. «Команда» и «Настройки» были единственными двумя
                       разделами без него. */""}
                 <h1>${h1Icon("team")}Команда ${allTeam.length ? `<span style="font-size:16px;font-weight:500;color:var(--muted);margin-left:4px">${teamQuery ? `${team.length} из ${allTeam.length}` : allTeam.length}</span>` : ""}</h1>
-                <p>Сотрудники и фрилансеры агентства. Их назначают «Ответственным» на строках сметы.</p>
+                <p>Кто чем занят сейчас. Людей отсюда назначают в сделки и на строки сметы.</p>
               </div>
               <div class="toolbar no-print">
                 ${allTeam.length ? `<button class="btn primary" onclick="app.createCompanyTeamMember()">${icon("plus", 13)} Участник</button>` : ""}
               </div>
             </div>
+
+            ${allTeam.length > 1 ? (() => {
+              const all = allTeam.map(m => load[m.id]);
+              const busy = all.filter(segOk.busy).length, tasks = all.reduce((s, x) => s + x.tasks, 0);
+              const over = all.reduce((s, x) => s + x.overdue, 0), due = all.reduce((s, x) => s + x.due, 0);
+              const owed = all.filter(segOk.due).length;
+              const tile = (seg, cls, label, value, sub) => `
+                <button type="button" class="cal-sum-tile ${cls}${_teamSeg === seg ? " is-on" : ""}" aria-pressed="${_teamSeg === seg}" onclick="app.setTeamSeg('${seg}')">
+                  <span class="cal-sum-lbl">${statIc(label)}<span>${label}</span></span><b>${value}</b><small title="${escapeHtml(sub)}">${sub}</small>
+                </button>`;
+              return `<div class="cal-summary clients-summary">
+                ${tile("busy", "is-rep", "Заняты", `${busy} из ${allTeam.length}`, busy === allTeam.length ? "свободных нет" : `${allTeam.length - busy} без проектов`)}
+                ${tile("tasks", "is-task", "Открытых задач", String(tasks), tasks ? "по сделкам в работе" : "никому ничего не назначено")}
+                ${tile("overdue", "is-dl", "Просрочено", String(over), over ? "показать, у кого" : "всё в срок")}
+                ${tile("due", "is-exp", "К выплате", money(due), owed ? `${owed} ${plural(owed, "человеку", "людям", "людям")}` : "всем выплачено")}
+              </div>`;
+            })() : ""}
 
             ${allTeam.length > 4 ? `
               <div class="catalog-toolbar no-print">
@@ -28096,8 +28107,14 @@
               cta: { label: "Сбросить поиск", onclick: "app.setCompanyTeamSearch('')" }
             }) : ""}
 
-            <div class="grid three">
-              ${allTeam.length ? shownTeam.map(renderCompanyTeamCard).join("") : emptyState({
+            ${!teamQuery && _teamSeg !== "all" && !team.length ? emptyState({
+              icon: "users", size: "sm",
+              text: { busy: "Сейчас никто не занят в сделках.", tasks: "Открытых задач ни у кого нет.", overdue: "Просроченных задач нет.", due: "Всё выплачено." }[_teamSeg],
+              cta: { label: "Показать всех", onclick: "app.setTeamSeg('all')" }
+            }) : ""}
+
+            <div class="grid three clients-grid team-grid">
+              ${allTeam.length ? shownTeam.map(m => renderCompanyTeamCard(m, load[m.id])).join("") : emptyState({
                 icon: "users",
                 title: "Команда пока пуста",
                 text: "Добавьте сотрудников и фрилансеров, чтобы назначать их «Ответственным» на позиции сметы.",
@@ -28114,45 +28131,85 @@
         `;
       }
 
-      // Роль и Телефон раньше делили один ряд "grid two", и на десктопе поле выходило
-      // 147px — туда не помещалась даже прежняя подсказка «Оператор, монтажёр...» (168px),
-      // она обрезалась молча, без единого признака ошибки. Остальные поля карточки (Имя,
-      // Ставка) и так идут во всю ширину, так что этот ряд был исключением, а не правилом.
-      function renderCompanyTeamCard(member) {
-        const linked = state.activeProjectId ? linesForTeamMember(member.id) : [];
-
+      /* Карточка человека (сборка 511): кто это, как связаться, чем занят и сколько ему
+         должны. До этого карточка была формой: имя, роль, телефон, ставка и заметка полями,
+         и раздел отвечал на вопрос «что записано», а не «кто сейчас свободен». */
+      function renderCompanyTeamCard(member, load) {
+        const x = load || { deals: [], tasks: 0, overdue: 0, due: 0 };
+        const { initials, hue } = clientAvatarParts(member);
+        const tel = String(member.phone || "").replace(/[^\d+]/g, "");
+        const tg = teamTgHref(member.tg);
+        const today = todayIso();
+        const MN = ["янв", "фев", "мар", "апр", "май", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"];
+        const day = (iso) => { const d = new Date(String(iso).slice(0, 10) + "T00:00:00"); return isNaN(d) ? "" : `${d.getDate()} ${MN[d.getMonth()]}`; };
         return `
-          <article class="team-card">
-            ${field("Имя", `<input data-autosave data-scope="companyTeam" data-id="${member.id}" data-key="name" value="${escapeHtml(member.name)}">`)}
-
-            <div class="mt-10">
-              ${field("Роль", `<input data-autosave data-scope="companyTeam" data-id="${member.id}" data-key="role" value="${escapeHtml(member.role)}" placeholder="Оператор, монтажёр, дизайнер...">`)}
-            </div>
-
-            <div class="mt-10">
-              ${field("Телефон", `<input data-autosave data-scope="companyTeam" data-id="${member.id}" data-key="phone" onfocus="app.maskPhoneFocus(this)" oninput="app.maskPhoneInput(this)" value="${escapeHtml(member.phone)}" placeholder="+7 900 000-00-00">`)}
-            </div>
-
-            <div class="mt-10">
-              ${field("Ставка по умолчанию", `<input type="number" data-autosave data-scope="companyTeam" data-id="${member.id}" data-key="rate" value="${escapeHtml(member.rate)}" placeholder="0">`)}
-            </div>
-
-            <div class="mt-10">
-              ${field("Заметка", `<textarea data-autosave data-scope="companyTeam" data-id="${member.id}" data-key="note">${escapeHtml(member.note)}</textarea>`)}
-            </div>
-
-            ${linked.length ? `
-              <div class="mt-10">
-                <label style="display:block;font-size:12px;color:var(--muted);font-weight:750;margin-bottom:6px">Занят в текущей смете</label>
-                <div class="badges">${linked.map(x => `<span class="badge">${escapeHtml(x.line.lineName || x.itemData.name)}</span>`).join("")}</div>
+          <article class="client-card team-person" data-member="${escapeHtml(member.id)}" onclick="app.openTeamModal('${member.id}')">
+            <div class="client-card-head">
+              <span class="client-avatar" style="--av:var(--tint-${hue})" aria-hidden="true">${escapeHtml(initials)}</span>
+              <div class="client-card-id">
+                <h3><button type="button" class="card-name-btn" onclick="event.stopPropagation();app.openTeamModal('${member.id}')" title="Изменить: ${escapeHtml(member.name)}">${escapeHtml(member.name)}</button></h3>
+                <p>${member.role ? escapeHtml(member.role) : "роль не указана"}</p>
               </div>
-            ` : ""}
-
-            <div class="toolbar no-print" style="margin-top:10px">
-              <button class="btn danger-quiet small" onclick="app.deleteCompanyTeamMember('${member.id}')">${TRASH_SVG} Удалить</button>
+              ${tel || tg ? `<span class="client-card-contacts no-print">
+                ${tg ? `<a class="client-contact" href="${escapeHtml(tg)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Написать в Telegram" aria-label="Написать в Telegram: ${escapeHtml(member.name)}">${icon("telegram", 13)}</a>` : ""}
+                ${tel ? `<a class="client-contact" href="tel:${escapeHtml(tel)}" onclick="event.stopPropagation()" title="Позвонить: ${escapeHtml(member.phone)}" aria-label="Позвонить: ${escapeHtml(member.phone)}">${icon("phone", 13)}</a>` : ""}
+              </span>` : ""}
             </div>
+            <div class="client-card-nums">
+              <span><small>Задач</small><b class="${x.tasks ? "" : "client-card-none"}">${x.tasks}${x.overdue ? `<i class="team-over" title="Просрочено">${x.overdue} просроч.</i>` : ""}</b></span>
+              <span><small>К выплате</small><b class="${x.due ? "client-card-debt" : "client-card-none"}">${x.due ? money(x.due) : "нет"}</b></span>
+              <span><small>Ставка</small><b class="${numberValue(member.rate, 0) ? "" : "client-card-none"}">${numberValue(member.rate, 0) ? money(member.rate) : "не задана"}</b></span>
+            </div>
+            <div class="team-deals">
+              ${x.deals.length ? x.deals.slice(0, 2).map(d => `
+                <button type="button" class="team-deal" onclick="event.stopPropagation();app.openDeal('${d.id}')" title="Открыть сделку «${escapeHtml(d.name)}»">
+                  <span>${escapeHtml(d.name)}</span>${d.deadline ? `<time class="${d.deadline < today ? "is-late" : ""}">${day(d.deadline)}</time>` : ""}
+                </button>`).join("") + (x.deals.length > 2 ? `<span class="team-more">и ещё ${x.deals.length - 2} в работе</span>` : "")
+              : `<span class="team-free">Сейчас без проектов</span>`}
+            </div>
+            ${member.note ? `<p class="client-card-note" title="${escapeHtml(member.note)}">${escapeHtml(member.note)}</p>` : ""}
           </article>
         `;
+      }
+      // «@anna», «t.me/anna», «anna» или телефон — в рабочую ссылку; мусор ссылкой не становится.
+      function teamTgHref(v) {
+        const s = String(v || "").trim();
+        if (!s) return "";
+        const nick = s.replace(/^https?:\/\//i, "").replace(/^(www\.)?(t|telegram)\.me\//i, "").replace(/^@/, "").split(/[/?#\s]/)[0];
+        if (/^[a-z][a-z0-9_]{3,31}$/i.test(nick)) return "https://t.me/" + nick;
+        const d = s.replace(/\D/g, "");
+        return d.length >= 10 ? "https://t.me/+" + (d.length === 11 && d[0] === "8" ? "7" + d.slice(1) : d) : "";
+      }
+      function renderTeamModalHtml() {
+        const m = state.teamModal;
+        if (!m) return "";
+        const f = (key, attrs) => `<input value="${escapeHtml(m[key] == null ? "" : m[key])}" oninput="app.setTeamModalField('${key}',this.value)" ${attrs || ""}>`;
+        return `
+          <div class="modal-overlay" onclick="event.target===this&&app.closeTeamModal()">
+            <div class="modal-box" style="width:min(520px,calc(100vw - 32px))">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:18px">
+                <h2 class="u-title-20">${m.id ? "Участник команды" : m._toDeal ? "Новый человек в сделку" : "Новый участник"}</h2>
+                <button onclick="app.closeTeamModal()" class="u-modal-close" aria-label="Закрыть">${icon("close", 15)}</button>
+              </div>
+              <div class="grid two" style="margin-bottom:12px">
+                ${field("Имя *", f("name", `id="teamModalName" placeholder="Имя и фамилия"${m.id ? "" : " autofocus"}`))}
+                ${field("Роль", f("role", `placeholder="Оператор, монтажёр, дизайнер"`))}
+                ${field("Телефон", `<input type="tel" value="${escapeHtml(m.phone || "")}" onfocus="app.maskPhoneFocus(this)" oninput="app.maskPhoneInput(this);app.setTeamModalField('phone',this.value)" onblur="app.checkPhoneField(this)" placeholder="+7 900 000-00-00">`)}
+                ${field("Telegram", f("tg", `placeholder="@ник"`))}
+                ${field("Ставка по умолчанию, ₽", `<input type="number" min="0" value="${escapeHtml(m.rate || "")}" oninput="app.setTeamModalField('rate',this.value)" placeholder="0">`)}
+              </div>
+              <div style="margin-bottom:14px">
+                ${field("Заметка", `<textarea style="min-height:72px" oninput="app.setTeamModalField('note',this.value)" placeholder="Техника, график, условия">${escapeHtml(m.note || "")}</textarea>`)}
+              </div>
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+                <div>${m.id ? `<button class="btn danger-quiet small" onclick="app.deleteTeamFromModal('${m.id}')">${TRASH_SVG} Убрать из команды</button>` : ""}</div>
+                <div class="u-flex-g8">
+                  <button class="btn" onclick="app.closeTeamModal()">Отмена</button>
+                  <button class="btn primary" onclick="app.saveTeamModal()">${m.id ? "Сохранить" : "Добавить"}</button>
+                </div>
+              </div>
+            </div>
+          </div>`;
       }
 
       function renderCalendar() {
@@ -28268,7 +28325,6 @@
                     Главное действие доски сделок — завести сделку. */""}
               <div class="toolbar no-print">
                 <button class="btn primary" onclick="app.startWizard()">${icon("plus", 13)} Сделка</button>
-                <button class="btn" onclick="app.go('projects')">Сохранённые проекты</button>
               </div>
             </div>
 
@@ -28784,7 +28840,6 @@
 
               <div class="toolbar no-print">
                 ${state.versions.length ? `<button class="btn primary" onclick="app.createVersion()">${icon("check", 13)} Сохранить текущую версию</button>` : ""}
-                <button class="btn" onclick="app.go('projects')">Сохранённые проекты</button>
               </div>
             </div>
 
@@ -29083,15 +29138,14 @@
             keys.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`);
           }
           const idx = new Map(keys.map((k, i) => [k, i]));
-          const inc = keys.map(() => 0), exp = keys.map(() => 0), cnt = keys.map(() => 0);
+          const inc = keys.map(() => 0), exp = keys.map(() => 0);
           allTxs.forEach(t => {
             const i = idx.get(String(t.date || "").slice(0, 7));
             if (i === undefined) return;
-            cnt[i]++;
             if (t._type === "income") inc[i] += numberValue(t.amount, 0);
             else exp[i] += numberValue(t.amount, 0);
           });
-          return { inc, exp, cnt, prof: inc.map((v, i) => v - exp[i]) };
+          return { inc, exp, prof: inc.map((v, i) => v - exp[i]) };
         })();
 
         /* Собираемость для полукруга у «Общего долга»: доля уже оплаченного от
@@ -29131,49 +29185,43 @@
                 <span>Сделка «Демо: …» и её аванс созданы при регистрации. Свои цифры появятся с первой сделкой, а пример убирается кнопкой на главной.</span>
               </div>` : ""}
 
-            <div class="fin-summary-grid" style="margin-bottom:20px">
+            ${/* Плиток четыре (511): «Транзакций» была пятой и на телефоне висела одна в ряду.
+                  Число операций теперь на самой вкладке «Транзакции». */""}
+            <div class="fin-summary-grid is-four">
               <div class="fin-card income-card u-pointer" title="Сумма всех поступлений по всем проектам. Нажмите, чтобы открыть список поступлений." onclick="app.setGFinTypeFilter('income');app.setGFinSubTab('transactions')">
-                <h3>Всего получено</h3>
+                <h3>${statIc("Всего получено")}Всего получено</h3>
                 <div class="fin-amount-row">
                   <span class="fin-amount">${money(totalIncome)}</span>
                   ${sparklineSvg(finSpark.inc, "spkFinInc", "var(--text-success)", { w: 72, h: 28 })}
                 </div>
-                <div class="fin-sub">по всем проектам</div>
+                <div class="fin-sub">${money(finSpark.inc[finSpark.inc.length - 1])} ${monthInRu()}</div>
               </div>
               <div class="fin-card expense-card u-pointer" title="Сумма всех расходов по всем проектам. Нажмите, чтобы открыть список расходов." onclick="app.setGFinTypeFilter('expense');app.setGFinSubTab('transactions')">
-                <h3>Всего расходов</h3>
+                <h3>${statIc("Всего расходов")}Всего расходов</h3>
                 <div class="fin-amount-row">
                   <span class="fin-amount">${money(totalExpense)}</span>
                   ${sparklineSvg(finSpark.exp, "spkFinExp", "var(--text-danger)", { w: 72, h: 28 })}
                 </div>
-                <div class="fin-sub">по всем проектам</div>
+                <div class="fin-sub">${money(finSpark.exp[finSpark.exp.length - 1])} ${monthInRu()}</div>
               </div>
               <div class="fin-card profit-card u-pointer" title="Все поступления минус все расходы. Нажмите, чтобы открыть аналитику." onclick="app.setGFinSubTab('analytics')">
-                <h3>Прибыль</h3>
+                <h3>${statIc("Прибыль")}Прибыль</h3>
                 <div class="fin-amount-row">
                   <span class="fin-amount">${money(totalProfit)}</span>
                   ${sparklineSvg(finSpark.prof, "spkFinProf", totalProfit >= 0 ? "var(--text-success)" : "var(--text-danger)", { w: 72, h: 28 })}
                 </div>
-                <div class="fin-sub">доход − расходы</div>
+                <div class="fin-sub">${totalIncome > 0 && totalExpense > 0 ? `${Math.round(totalProfit / totalIncome * 100)}% от полученного` : "доход минус расходы"}</div>
               </div>
               ${/* У долга нет ряда по месяцам — это остаток на сейчас, а не поток.
                     Вместо спарклайна полукруг собираемости: он отвечает на тот же
                     вопрос («много ли ещё ждать»), но формой, а не выдумкой. */""}
-              <div class="fin-card ${allDebt > 0 ? "expense-card" : "income-card"} u-pointer" title="Сколько клиенты ещё не заплатили по всем сделкам. Нажмите, чтобы увидеть список должников." onclick="app.setGFinSubTab('receivables')">
-                <h3>Общий долг</h3>
+              <div class="fin-card ${allDebt > 0 ? "debt-card" : "income-card"} u-pointer" title="Сколько клиенты ещё не заплатили по всем сделкам. Нажмите, чтобы увидеть список должников." onclick="app.setGFinSubTab('receivables')">
+                <h3>${statIc("Общий долг")}Общий долг</h3>
                 <div class="fin-amount-row">
                   <span class="fin-amount" style="color:${allDebt > 0 ? "var(--text-warning)" : "var(--text-success)"}">${money(allDebt)}</span>
                   ${finCollect !== null ? gaugeSvg(finCollect, finCollect >= 80 ? "var(--text-success)" : finCollect >= 50 ? "var(--text-warning)" : "var(--text-danger)") : ""}
                 </div>
                 <div class="fin-sub">${finCollect !== null ? `оплачено ${finCollect}%` : "кто должен"}</div>
-              </div>
-              <div class="fin-card u-pointer" title="Всего операций: поступления и расходы. Нажмите, чтобы открыть все транзакции." onclick="app.setGFinTypeFilter('all');app.setGFinSubTab('transactions')">
-                <h3>Транзакций</h3>
-                <div class="fin-amount-row">
-                  <span class="fin-amount">${allTxs.length}</span>
-                  ${sparklineSvg(finSpark.cnt, "spkFinCnt", "var(--primary-text)", { w: 72, h: 28 })}
-                </div>
-                <div class="fin-sub">${allTxs.filter(t=>t._type==="income").length} поступл. · ${allTxs.filter(t=>t._type==="expense").length} расх.</div>
               </div>
             </div>
 
@@ -29183,7 +29231,7 @@
                   открывалась всё равно не она: активная вкладка была третьей в ряду,
                   и ряд читался как «выбрано не то, что показано». */""}
             <div class="fin-subtab-bar no-print">
-              <button class="fin-subtab ${(state.gFinSubTab||"transactions")==="transactions"?"active":""}" onclick="app.setGFinSubTab('transactions')">Транзакции</button>
+              <button class="fin-subtab ${(state.gFinSubTab||"transactions")==="transactions"?"active":""}" onclick="app.setGFinSubTab('transactions')">Транзакции${allTxs.length ? `<span class="fin-subtab-n">${allTxs.length}</span>` : ""}</button>
               <button class="fin-subtab ${state.gFinSubTab==="receivables"?"active":""}" onclick="app.setGFinSubTab('receivables')">Задолженность</button>
               <button class="fin-subtab ${state.gFinSubTab==="analytics"?"active":""}" onclick="app.setGFinSubTab('analytics')">Аналитика</button>
             </div>
@@ -29734,7 +29782,9 @@
                   <button type="button" class="${calAllMode ? "" : "is-on"}" aria-pressed="${!calAllMode}" onclick="app.calSetAllMode(false)">Месяц</button>
                   <button type="button" class="${calAllMode ? "is-on" : ""}" aria-pressed="${calAllMode}" onclick="app.calSetAllMode(true)">Год</button>
                 </span>
-                <button class="cal-nav2-today" onclick="app.calSetMonth('${today.slice(0,7)}');app.calSelectDay('${today}');app.calSetAllMode(false)">Сегодня</button>
+                ${/* Кнопка появляется, когда ушёл из текущего месяца: на нём самом она горела
+                      главной фиолетовой и ничего не делала. */""}
+                ${calAllMode || `${yr}-${padZ(mo)}` !== today.slice(0, 7) ? `<button class="cal-nav2-today" onclick="app.calSetMonth('${today.slice(0,7)}');app.calSelectDay('${today}');app.calSetAllMode(false)">Сегодня</button>` : ""}
               </div>
             </div>
 
@@ -29752,7 +29802,7 @@
               const tile = (type, label, value, sub, cls) => `
                 <button type="button" class="cal-sum-tile ${cls}${calTypeFilter === type ? " is-on" : ""}" aria-pressed="${calTypeFilter === type}"
                   onclick="app.calSetTypeFilter('${calTypeFilter === type ? "all" : type}')" title="${calTypeFilter === type ? "Показать все события" : "Показать только: " + label.toLowerCase()}">
-                  <span class="cal-sum-lbl"><i></i>${label}</span>
+                  <span class="cal-sum-lbl">${statIc(label)}<span>${label}</span></span>
                   <b title="${escapeHtml(value)}">${value}</b>
                   <small title="${escapeHtml(sub)}">${sub}</small>
                 </button>`;
@@ -30282,7 +30332,8 @@
                 <button type="button" class="deal-stage-chip ${state.project.crmStatus === CRM_ARCHIVED ? "is-archived" : ""}" onclick="app.openMobileSheet('stages', event)" aria-label="Этап сделки: ${escapeHtml(state.project.crmStatus || CRM_STATUSES[0])}. Сменить этап">
                   <span class="deal-stage-chip-dot" aria-hidden="true"></span>${escapeHtml(state.project.crmStatus === CRM_ARCHIVED ? "В архиве" : (state.project.crmStatus || CRM_STATUSES[0]))}<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
                 </button>
-                ${state.project.client ? `<span class="badge" style="font-size:12px">${escapeHtml(state.project.client)}</span>` : ""}
+                ${/* Имя клиента — в подписи выбора сделки слева: отдельной плашкой оно выдавливало
+                      «Дальше» на вторую строку (511). */""}
                 ${/* Написать клиенту — прямо из сделки: его мессенджеры и страницы рядом с именем */""}
                 ${(() => {
                   const cl = state.project.clientId && (state.clients || []).find((c) => c.id === state.project.clientId);
@@ -30294,7 +30345,8 @@
                       дважды утверждала то, чего не знает. Тот же класс, что и
                       «100% маржа» на смете без себестоимости: при нуле выручки
                       капсулы просто нет. */""}
-                ${f.revenue > 0 ? `<span class="margin-badge ${marginClass}" style="font-size:12px" title="${escapeHtml(marginLabel)}">${margin}% маржа</span>` : ""}
+                ${/* Без затрат маржа всегда 100%, и в шапке это не новость: число с пояснением есть в «Финансах». */""}
+                ${f.revenue > 0 && costsKnown ? `<span class="margin-badge ${marginClass}" style="font-size:12px" title="${escapeHtml(marginLabel)}">${margin}% маржа</span>` : ""}
                 ${/* Плашка срока — кнопка (владелец 12.10: «сделай, чтобы кнопка дедлайна нажималась»):
                       открывает карточку сделки сразу на поле дедлайна — сдвинуть или убрать срок */""}
                 ${(() => { const u = dealDeadlineUrgency(state.project); if (!u || u.level === "ok") return ""; const pid = String(state.activeProjectId || "").replace(/'/g, ""); return `<button type="button" class="deal-deadline-pill" onclick="app.openDealModal('${pid}','deadline')" title="Изменить дедлайн" style="font-size:12px;font-weight:800;color:${u.color};background:${u.level==="overdue"||u.level==="critical"?"rgba(220,38,38,.12)":"rgba(202,138,4,.12)"};border:1px solid ${u.level==="overdue"||u.level==="critical"?"rgba(220,38,38,.35)":"rgba(202,138,4,.35)"};padding:3px 9px;border-radius:99px">${icon("calendar", 11)} ${escapeHtml(u.label)}</button>`; })()}
@@ -34523,10 +34575,10 @@ grant execute on function update_telegram_recipients(uuid, jsonb) to authenticat
               title="Выбрать другую сделку">
               <span class="deal-switcher-btn-icon" aria-hidden="true">${icon("clipboard", 15)}</span>
               <span class="deal-switcher-btn-text">
-                <span class="deal-switcher-btn-caption">Сделка</span>
+                <span class="deal-switcher-btn-caption">Сделка${state.project.client ? ` · ${escapeHtml(state.project.client)}` : ""}</span>
                 <span class="deal-switcher-btn-label">${escapeHtml((curProj && curProj.name) || state.project.name || "Без названия")}</span>
               </span>
-              <span class="deal-switcher-chevron ${state.dealSwitcherOpen ? "open" : ""}">▼</span>
+              <span class="deal-switcher-chevron ${state.dealSwitcherOpen ? "open" : ""}" aria-hidden="true">${icon("chevron", 13)}</span>
             </button>
           </div>
         `;
@@ -35731,7 +35783,7 @@ Email: {{email}}                          Email: {{email заказчика}}
         },
         {
           id: "tpl_retainer",
-          name: "Договор — ежемесячный ретейнер (контент)",
+          name: "Договор на ежемесячный контент",
           desc: "Регулярное производство видео/фото контента по подписке",
           category: "Подписка",
           body: `ДОГОВОР № {{номер}} НА СОЗДАНИЕ МЕДИАКОНТЕНТА (АБОНЕНТСКОЕ ОБСЛУЖИВАНИЕ)
@@ -35857,7 +35909,7 @@ Email: {{email}}                          Email: {{email заказчика}}
         {
           id: "tpl_act",
           name: "Акт приёмки-сдачи оказанных услуг",
-          desc: "Закрывающий документ — без него не подписать окончательный расчёт",
+          desc: "Закрывающий документ: без него не подписать окончательный расчёт",
           category: "Закрывающие",
           body: `АКТ № {{номер}}
 ПРИЁМКИ-СДАЧИ ОКАЗАННЫХ УСЛУГ
@@ -36019,7 +36071,7 @@ Email: _____________________              Email: _____________________
         {
           id: "tpl_release",
           name: "Согласие на съёмку и использование изображения",
-          desc: "Релиз модели — нужен по закону, если в кадре есть люди",
+          desc: "Согласие человека в кадре. Нужно по закону, если на съёмке есть люди",
           category: "Согласия",
           body: `СОГЛАСИЕ
 НА СЪЁМКУ И ИСПОЛЬЗОВАНИЕ ИЗОБРАЖЕНИЯ ГРАЖДАНИНА
@@ -37045,7 +37097,7 @@ Email: _____________________              Email: _____________________
                     onchange="app.updateContractField('${c.id}','body',this.value)">${escapeHtml(c.body||"")}</textarea>
                 </div>
                 <p class="mini-note" style="margin-top:8px">Сохраняется само во время набора.</p>
-                <p class="mini-note" style="margin-top:2px">ℹ Шаблон носит справочный характер и не является юридической консультацией. Перед отправкой клиенту рекомендуем проверить текст у юриста.</p>
+                <p class="mini-note" style="margin-top:2px">Шаблон справочный: перед подписанием покажите текст юристу.</p>
               </div>
             `;
           }
@@ -37075,8 +37127,7 @@ Email: _____________________              Email: _____________________
             <div class="section-title">
               <div>
                 <h1>${h1Icon("contract")}Договоры</h1>
-                <p>База шаблонов и готовых договоров.</p>
-                <p class="mini-note" style="margin-top:4px">ℹ Шаблоны носят справочный характер и не являются юридической консультацией. Перед использованием с клиентами рекомендуем проверить текст у юриста.</p>
+                <p>Шаблоны и ваши договоры. Шаблоны справочные: перед подписанием покажите текст юристу.</p>
               </div>
               <div class="toolbar no-print">
                 ${contracts.length ? `<button class="btn primary" onclick="app.createBlankContract()">${icon("plus", 13)} Пустой договор</button>` : ""}
@@ -37319,6 +37370,7 @@ Email: _____________________              Email: _____________________
             // курсором и убирается нетронутый черновик своей позиции.
             else if (state.catalogEditId) { closeCatalogEdit(); }
             else if (state.clientModal) closeClientModal();
+            else if (state.teamModal) closeTeamModal();
             else if (state.dealModal) closeDealModal();
             else if (state.editTransactionModal) closeEditTransactionModal();
             else if (state.finTrashModal) closeFinTrash();
@@ -37460,8 +37512,6 @@ Email: _____________________              Email: _____________________
         setClientsFilter,
         setFilter,
         setSort,
-        setProjectFilter,
-        setProjectSort,
 
         toggleTheme,
         setThemeMode,
@@ -37568,6 +37618,12 @@ Email: _____________________              Email: _____________________
         _onCatalogCardClick,
 
         createCompanyTeamMember,
+        openTeamModal,
+        closeTeamModal,
+        setTeamModalField,
+        saveTeamModal,
+        setTeamSeg,
+        deleteTeamFromModal,
         updateCompanyTeamMember,
         deleteCompanyTeamMember,
 
@@ -37680,7 +37736,6 @@ Email: _____________________              Email: _____________________
         teamShowMore,
         setCompanyTeamSearch,
         kanbanColShowMore,
-        projectsShowMore,
         calEventsShowMore,
 
         calcPickNeed,
@@ -38022,6 +38077,7 @@ Email: _____________________              Email: _____________________
         briefEditorAdd,
         saveBriefEditor,
         setProposalsFilter,
+        setKpLateOpen,
         setProposalsSort,
         filterProposals,
         refreshAllProposals,

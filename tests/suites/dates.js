@@ -13,7 +13,7 @@ module.exports = async function ({ browser, baseUrl, test }) {
   await test("смета: дата второй строки не сбрасывает дату первой (ввод с клавиатуры)", async () => {
     await page.evaluate(() => { window.app.addItem("camera_operator"); window.app.addItem("photographer"); });
     await page.waitForTimeout(500);
-    await page.evaluate(() => { window.app.go("deal"); });
+    await page.evaluate(() => { window.app.go("deal"); window.app.expandAllEstimate(); });
     await page.waitForTimeout(600);
     const ids = await page.evaluate(() => [...document.querySelectorAll('input[type="date"][data-scope="line"][data-key="date"]')].map((n) => n.dataset.id));
     assert(ids.length >= 2, "в смете нет двух полей даты у строк: " + ids.length);

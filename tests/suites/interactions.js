@@ -942,36 +942,17 @@ module.exports = async function ({ browser, baseUrl, test }) {
     assert(after > 20, `после «Показать ещё» карточек в колонке не прибавилось: 20 → ${after}`);
   });
 
-  await test("«Сохранённые проекты»: пагинация по 24 + сброс лимита при смене фильтра", async () => {
-    await page.evaluate(() => { window.app.setProjectFilter("all"); window.app.go("projects"); });
-    await page.waitForTimeout(250);
-    const first = await page.evaluate(() => ({
-      cards: document.querySelectorAll(".project-card").length,
-      more: !!document.querySelector("[onclick*='projectsShowMore']"),
-      found: Number((document.querySelector('input[readonly]') || {}).value || 0),
-    }));
-    assertEqual(first.cards, 24, "на первой странице должно быть 24 карточки проектов, а не " + first.cards);
-    assert(first.more, "нет кнопки «Показать ещё» в списке проектов");
-    assert(first.found > 24, `счётчик «Найдено» должен считать все проекты (>24), а показал ${first.found}`);
-
-    await page.evaluate(() => window.app.projectsShowMore());
-    await page.waitForTimeout(200);
-    const grown = await page.evaluate(() => ({
-      cards: document.querySelectorAll(".project-card").length,
-      more: !!document.querySelector("[onclick*='projectsShowMore']"),
-    }));
-    // Страница = 24, а сделок в этом прогоне ~35 — вторая страница показывает остаток.
-    assertEqual(grown.cards, Math.min(48, first.found), `после «Показать ещё» показано ${grown.cards} из ${first.found}`);
-    assert(!grown.more || first.found > 48, "остатка нет, а кнопка «Показать ещё» осталась");
-
-    // Смена фильтра сужает выборку — лимит обязан вернуться к первой странице,
-    // иначе кнопка осталась бы взведённой на прошлый набор (грабли каталога).
-    await page.evaluate(() => window.app.setProjectFilter("Лид"));
-    await page.waitForTimeout(220);
-    const filtered = await page.evaluate(() => document.querySelectorAll(".project-card").length);
-    assert(filtered <= 24, `после смены фильтра лимит не сбросился: ${filtered} карточек`);
-    await page.evaluate(() => window.app.setProjectFilter("all"));
-    await page.waitForTimeout(200);
+  await test("старый экран «Сохранённые проекты» ведёт к сделкам на главной", async () => {
+    /* 511: это был второй список тех же сделок со старым видом. Адрес мог остаться в
+       истории и в сохранённом состоянии, поэтому переход обязан работать. */
+    const res = await page.evaluate(() => {
+      window.app.go("projects");
+      return { deals: document.querySelectorAll(".deal-card").length, title: document.title,
+        old: /Сохранённые проекты/.test(document.getElementById("appContent").textContent) };
+    });
+    assert(res.deals > 0, "переход со старого экрана не показал сделки");
+    assert(!res.old, "второй список сделок вернулся");
+    assert(/^Проекты · ADERVIS CRM$/.test(res.title), "вкладка браузера не названа по разделу: " + res.title);
   });
 
   await test("настройки: вкладки (Компания/Уведомления/Данные) рендерят свои секции", async () => {
@@ -2870,7 +2851,8 @@ module.exports = async function ({ browser, baseUrl, test }) {
     await pt.evaluate(() => window.app.go("global-finances"));
     await pt.waitForTimeout(400);
     const tabs = await pt.$$eval("#appContent .fin-subtab-bar .fin-subtab", (bs) =>
-      bs.map((b) => ({ label: b.textContent.trim(), active: b.classList.contains("active") }))
+      // число операций рядом со словом (511) порядку вкладок не относится
+      bs.map((b) => ({ label: b.firstChild.textContent.trim(), active: b.classList.contains("active") }))
     );
     await ct.close();
     assertEqual(
@@ -6418,13 +6400,13 @@ module.exports = async function ({ browser, baseUrl, test }) {
     const read = () => p.evaluate(() => {
       const root = document.getElementById("appContent");
       return {
-        cards: root.querySelectorAll("[data-scope='companyTeam'][data-key='name']").length,
+        cards: root.querySelectorAll(".team-person").length,
         screens: +(root.scrollHeight / 780).toFixed(1),
         more: [...root.querySelectorAll("button")].find((b) => /показать ещё/i.test(b.textContent || ""))?.textContent.trim().replace(/\s+/g, " ") || "",
       };
     });
 
-    /* Карточка участника — форма с шестью полями: сорок человек давали 27 экранов
+    /* До 511 карточка участника была формой с шестью полями: сорок человек давали 27 экранов
        подряд на телефоне. Раздел единственный, где список рисовался целиком. */
     const first = await read();
     assert(first.cards > 0, "раздел «Команда» пуст — подсунутые сотрудники не доехали");
@@ -6445,7 +6427,7 @@ module.exports = async function ({ browser, baseUrl, test }) {
       await p.evaluate((v) => window.app.setCompanyTeamSearch(v), q);
       await p.waitForTimeout(400);
       return p.evaluate(() => ({
-        cards: document.querySelectorAll("[data-scope='companyTeam'][data-key='name']").length,
+        cards: document.querySelectorAll(".team-person").length,
         empty: !!document.querySelector(".empty"),
       }));
     };
@@ -7812,7 +7794,8 @@ module.exports = async function ({ browser, baseUrl, test }) {
         const h3 = карточки.map((c) => c.querySelector("h3")).filter(Boolean);
         return {
           карточек: карточки.length,
-          капсом: h3.filter((h) => getComputedStyle(h).textTransform === "uppercase").length,
+          // 511: подписи у всех плиток приложения строчными, с одним значком слева
+          строем: h3.filter((h) => getComputedStyle(h).textTransform === "none" && h.closest(".fin-card").querySelector(".stat-ic svg")).length,
           метки: [...document.querySelectorAll(".fin-tag")].map((x) => x.textContent.trim()),
           чипы: [...document.querySelectorAll(".fin-chips .fin-category-badge")].map((x) => x.textContent.replace(/\s+/g, " ").trim()),
           кнопки: [...document.querySelectorAll(".fin-quick-btn")].map((x) => ({
@@ -7826,7 +7809,7 @@ module.exports = async function ({ browser, baseUrl, test }) {
         };
       });
       assertEqual(блок.карточек, 5, "карточек финансов не пять: " + блок.карточек);
-      assertEqual(блок.капсом, 5, "подписи карточек разного строя — капсом только " + блок.капсом + " из 5");
+      assertEqual(блок.строем, 5, "подписи карточек разного строя: одинаковых " + блок.строем + " из 5");
       assert(блок.метки.length >= 2 && блок.метки.every((x) => x === "план"),
         "слово «план» не вынесено меткой: " + JSON.stringify(блок.метки));
       /* 509: чипы состава — только ненулевые и только когда источников хотя бы два
@@ -8830,7 +8813,7 @@ module.exports = async function ({ browser, baseUrl, test }) {
       await p.waitForTimeout(500);
       const colors = await p.evaluate(() => {
         const bar = (id) => { const s = [...document.querySelectorAll(".estimate-stage")].find((x) => x.querySelector(`[onclick*="toggleStageCollapse('${id}')"]`));
-          return s ? getComputedStyle(s.querySelector(".stage-color-bar")).backgroundColor : null; };
+          return s ? getComputedStyle(s.querySelector(".stage-h2-ico")).color : null; };
         return { pre: bar("pre"), post: bar("post") };
       });
       assertEqual(colors.pre, "rgb(246, 189, 58)", "этап «Подготовка» со старым фиолетовым не стал жёлтым");
