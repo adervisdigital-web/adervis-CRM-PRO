@@ -1779,6 +1779,14 @@ module.exports = async function ({ browser, baseUrl, test, shotDir }) {
       assertEqual(after.view, "global-calendar", "тап по дню увёл с календаря");
       assertEqual(after.dealTasks, before.dealTasks, "тап по дню завёл задачу в открытой сделке");
       assertEqual(after.globalTasks, before.globalTasks, "тап по дню завёл задачу");
+      const порядок = await page.evaluate(() => {
+        const y = (s) => { const e = document.querySelector(s); return e ? e.getBoundingClientRect().top : null; };
+        const p = document.querySelector(".cal-day-panel").getBoundingClientRect();
+        return { сетка: y(".cal-grid-wrap"), день: p.top, плитки: y(".cal-summary"), лента: y(".cal-log"), виден: p.top < innerHeight - 80 };
+      });
+      assert(порядок.сетка < порядок.день && порядок.день < порядок.плитки && порядок.день < порядок.лента,
+        "выбранный день стоит не сразу под сеткой: " + JSON.stringify(порядок));
+      assert(порядок.виден, "выбранный день открылся за краем экрана: " + JSON.stringify(порядок));
       assert(after.panelAdd, "в панели дня нет подписанной кнопки «+ Задача» — на телефоне это единственный путь завести задачу на день");
     } finally {
       await context.close();

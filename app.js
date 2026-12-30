@@ -9,7 +9,7 @@
          номер сборки уже есть, уже поднимается на каждый выпуск и уже проверяется
          CI (без нового CACHE_NAME правка не доедет до людей, см. .github/workflows).
          Сторож в tests/suites/assets.js держит эти два числа в согласии. */
-      const APP_BUILD = 513;
+      const APP_BUILD = 514;
       const APP_VERSION = "4." + APP_BUILD;
       /* Загрузочный экран (#boot в index.html) уходит по знаку отсюда: «сессия есть, данные
          грузятся» (не держим дольше 1,6 с, дальше свой скелетон) и «готово». Без знака он
@@ -10263,7 +10263,7 @@
           finTrashModal: false,
           proposalModal: null,
           contractEditId: old.contractEditId || "",
-          calendarMonth: old.calendarMonth || "",
+          calendarMonth: "",
           calendarSelectedDay: "",
           briefEditorType: "",
           briefTemplates: (old.briefTemplates && typeof old.briefTemplates === "object") ? old.briefTemplates : {}
@@ -14932,6 +14932,7 @@
         render();
         _histPush();
         if (view === "calendar" || view === "global-calendar") loadGoogleCalendarEvents();
+        if (view === "global-calendar") _calLoadShoots();
       }
 
       function setTab(tab) {
@@ -28544,13 +28545,16 @@
 
       function renderCalendar() {
         const today = todayIso();
+        // В своей сделке её имя повторять незачем: главным словом идёт сама дата.
+        const pid = state.activeProjectId, iso = (v) => String(v || "").slice(0, 10), done = DEAL_DELIVERED.has(state.project.crmStatus || "Лид");
         const events = [
-          ...(state.project.deadline ? [{ type: "Проект", title: `Дедлайн: ${state.project.name}`, date: state.project.deadline, meta: state.project.client || "", clickable: false }] : []),
-          ...state.tasks.filter(x => x.deadline).map(task => ({ type: "Задача", title: task.title, date: task.deadline, meta: `${task.status} · ${task.assignee || "без ответственного"}`, taskId: task.id, clickable: true })),
-          ...state.payments.filter(x => x.date).map(payment => ({ type: "Платёж", title: payment.title, date: payment.date, meta: money(payment.amount), clickable: false })),
-          ...state.expenses.filter(x => x.date).map(expense => ({ type: "Расход", title: expense.title, date: expense.date, meta: money(expense.amount), clickable: false })),
-          ...(_googleCalEvents || []).map(ev => ({ type: "Google", title: ev.title, date: ev.date, meta: "Личный Google Calendar", clickable: false, htmlLink: ev.htmlLink }))
-        ].sort((a, b) => String(a.date).localeCompare(String(b.date)));
+          { type: "deadline", title: "Сдача проекта", sub: state.project.client || "", date: iso(state.project.deadline), done, late: !done && iso(state.project.deadline) < today, act: "" },
+          ..._calShoots.filter(s => pid && s.project_id === pid).map(s => ({ type: "shoot", title: "Съёмка", sub: s.title || "", date: iso(s.shoot_date), act: "app.setDealView('timing')" })),
+          ...state.tasks.map(t => ({ type: "task", title: t.title || "Задача", sub: [t.status === "Готово" ? "" : t.status, t.assignee || "без ответственного"].filter(Boolean).join(" · "), date: iso(t.deadline), done: t.status === "Готово", late: t.status !== "Готово" && iso(t.deadline) < today, act: `app.openTaskModal('${t.id}')` })),
+          ...state.payments.map(p => ({ type: "payment", title: p.title || "Поступление", sub: "", date: iso(p.date), amount: p.amount, act: "" })),
+          ...state.expenses.map(e => ({ type: "expense", title: e.title || "Расход", sub: "", date: iso(e.date), amount: e.amount, act: "" })),
+          ...(_googleCalEvents || []).map(ev => ({ type: "google", title: ev.title || "Событие", sub: "Личный Google Календарь", date: iso(ev.date), htmlLink: ev.htmlLink })),
+        ].filter(e => /^\d{4}-\d{2}-\d{2}$/.test(e.date)).sort(_calSort);
 
         return `
           <div class="panel">
@@ -28573,28 +28577,11 @@
               </div>
             </div>
 
-            ${/* 12.12: события строками как «Ближайшие» в общем календаре — плитка даты
-                  цвета события, сумма справа; раньше серые карточки с плашкой типа и датой
-                  мелким шрифтом в углу, глаз не находил, что когда. */""}
+            ${/* Та же лента, что в общем календаре: впереди сверху, прошедшее ниже. */""}
             ${events.length ? (() => {
-              const MN = ["янв","фев","мар","апр","май","июн","июл","авг","сен","окт","ноя","дек"];
-              const C = { "Проект": ["var(--red)", "var(--text-danger)"], "Задача": ["var(--blue)", "var(--text-info)"], "Платёж": ["var(--green)", "var(--text-success)"], "Расход": ["var(--orange)", "var(--text-warning)"], "Google": ["var(--primary)", "var(--primary-text)"] };
-              const row = (ev) => {
-                const d = new Date(String(ev.date).slice(0, 10) + "T00:00:00"), c = C[ev.type] || C.Google;
-                const when = ev.date === today ? "сегодня" : ev.date < today ? "прошло" : (() => { const n = Math.round((d - new Date(today + "T00:00:00")) / 864e5); return n === 1 ? "завтра" : `через ${n} ${plural(n, "день", "дня", "дней")}`; })();
-                const money_ = ev.type === "Платёж" || ev.type === "Расход";
-                const act = ev.clickable ? `onclick="app.openTaskModal('${ev.taskId}')" title="Открыть задачу"` : (ev.htmlLink ? `onclick="window.open('${escapeHtml(ev.htmlLink)}','_blank','noopener')" title="Открыть в Google Calendar"` : "");
-                return `<${act ? "button type=\"button\"" : "div"} class="cal-up-row deal-cal-row${ev.date < today ? " is-past" : ""}" style="--c:${c[0]}" ${act}>
-                  <span class="cal-up-date"><b>${isNaN(d) ? "?" : d.getDate()}</b><small>${isNaN(d) ? "" : MN[d.getMonth()]}</small></span>
-                  <span class="cal-up-text"><b title="${escapeHtml(ev.title)}">${escapeHtml(ev.title)}</b><small>${escapeHtml(ev.type)} · ${when}${!money_ && ev.meta ? " · " + escapeHtml(ev.meta) : ""}</small></span>
-                  ${money_ ? `<b class="cal-up-sum" style="color:${c[1]}">${ev.type === "Платёж" ? "+" : "−"}${escapeHtml(ev.meta)}</b>` : ""}
-                </${act ? "button" : "div"}>`;
-              };
               const past = events.filter(e => e.date < today), next = events.filter(e => e.date >= today);
-              return `<div class="deal-cal-list">
-                ${next.length ? `<div class="deal-cal-group"><span class="deal-cal-label">Впереди · ${next.length}</span>${next.map(row).join("")}</div>` : ""}
-                ${past.length ? `<div class="deal-cal-group"><span class="deal-cal-label">Прошло · ${past.length}</span>${past.map(row).join("")}</div>` : ""}
-              </div>`;
+              const block = (label, list) => list.length ? `<div class="cal-log"><div class="cal-log-head"><h2>${label}</h2><span class="u-meta">${list.length}</span></div><div class="cal-days">${calDays(list, true)}</div></div>` : "";
+              return `<div class="deal-cal-list">${block("Впереди", next)}${block("Прошло", past)}</div>`;
             })() : emptyState({
                 icon: "calendar",
                 title: "Дат пока нет",
@@ -29964,356 +29951,318 @@
         `;
       }
 
+      /* ── Календарь (514): события, строка события и лента по дням ──────────
+         Одни и те же строки рисуют ленту месяца, панель дня, «Ближайшие» и вкладку
+         «Календарь» в сделке. Раньше у каждого места была своя разметка, и у денег
+         главным словом стоял «Аванс», а чей он, писалось мелко и серым. */
+      const CAL_TYPES = {
+        deadline: { ic: "fire", label: "Дедлайн", rank: 0 },
+        shoot: { ic: "camera", label: "Съёмка", rank: 1 },
+        task: { ic: "tasks", label: "Задача", rank: 2 },
+        google: { ic: "calendar", label: "Google Календарь", rank: 3 },
+        payment: { ic: "coins", label: "Поступление", rank: 4 },
+        expense: { ic: "receipt", label: "Расход", rank: 5 },
+      };
+      const CAL_WD = ["вс", "пн", "вт", "ср", "чт", "пт", "сб"];
+      const CAL_WD_FULL = ["воскресенье", "понедельник", "вторник", "среда", "четверг", "пятница", "суббота"];
+      const _calDate = (iso) => new Date(iso + "T00:00:00");
+      const _calDayTitle = (iso) => { const d = _calDate(iso); return `${d.getDate()} ${DP_MONTHS_GEN[d.getMonth()]}, ${CAL_WD_FULL[d.getDay()]}`; };
+      const _calDaysTo = (iso) => Math.round((_calDate(iso) - _calDate(todayIso())) / 864e5);
+      const _calWhen = (iso) => {
+        const n = _calDaysTo(iso), a = Math.abs(n), w = plural(a, "день", "дня", "дней");
+        return n === 0 ? "сегодня" : n === 1 ? "завтра" : n === -1 ? "вчера" : n > 0 ? `через ${n} ${w}` : `${a} ${w} назад`;
+      };
+      const _calSort = (a, b) => a.date.localeCompare(b.date)
+        || (CAL_TYPES[a.type]?.rank ?? 9) - (CAL_TYPES[b.type]?.rank ?? 9) || (a.done ? 1 : 0) - (b.done ? 1 : 0);
+
+      /* Съёмочные дни из тайминга: лежат в отдельной таблице, а не в состоянии
+         студии, поэтому догружаются при входе в календарь. Показываем только те,
+         чья сделка есть в списке: у удалённой сделки открывать нечего. */
+      let _calShoots = [], _calShootsAt = 0;
+      async function _calLoadShoots() {
+        if (!_supabase || !_adminSession || Date.now() - _calShootsAt < 15000) return;
+        _calShootsAt = Date.now();
+        try {
+          const { data, error } = await _supabase.from("project_timings").select("project_id,title,shoot_date")
+            .not("shoot_date", "is", null).order("shoot_date", { ascending: false }).limit(500);
+          if (error || !Array.isArray(data)) return;
+          const changed = JSON.stringify(data) !== JSON.stringify(_calShoots);
+          _calShoots = data;
+          if (changed && state.view === "global-calendar") render();
+        } catch (e) { /* без таймингов календарь работает как раньше */ }
+      }
+
+      /* title — главное слово строки, sub — пояснение. У сдачи и денег главное —
+         сделка, у задачи и расхода — что именно. Имя поля у платежей из импорта и
+         от бота бывает пустым, поэтому «undefined» отсекается здесь. */
+      function _calEvents() {
+        const today = todayIso(), out = [];
+        const txt = (v) => String(v == null ? "" : v).trim();
+        const add = (e) => {
+          const date = String(e.date || "").slice(0, 10);
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || isNaN(_calDate(date))) return;
+          out.push({ ...e, date, late: !e.done && !e.quiet && date < today && (e.type === "deadline" || e.type === "task") });
+        };
+        const byId = new Map();
+        const deal = (id, p, d) => {
+          const name = txt(p.name) || "Без названия", status = p.crmStatus || "Лид";
+          const base = { project: name, projectId: id };
+          byId.set(id, { name, client: txt(p.client), done: DEAL_DELIVERED.has(status) });
+          add({ ...base, type: "deadline", title: name, sub: ["Дедлайн", txt(p.client)].filter(Boolean).join(" · "), date: p.deadline, done: DEAL_DELIVERED.has(status) });
+          (d.tasks || []).forEach(t => t && add({ ...base, type: "task", title: txt(t.title) || "Задача", sub: name, date: t.deadline, done: t.status === "Готово", quiet: isDealInactive(status) }));
+          (d.payments || []).forEach(x => x && add({ ...base, type: "payment", title: name, sub: txt(x.title) && txt(x.title) !== name ? txt(x.title) : "Поступление", date: x.date, amount: x.amount }));
+          (d.expenses || []).forEach(x => x && add({ ...base, type: "expense", title: txt(x.title) || "Расход", sub: name, date: x.date, amount: x.amount }));
+        };
+        // Открытая сделка берётся из живого состояния: снимок в списке отстаёт от него.
+        (state.savedProjects || []).forEach(p => { if (p.id !== state.activeProjectId) deal(p.id, p, p.snapshot || {}); });
+        if (state.activeProjectId) deal(state.activeProjectId, state.project, state);
+        _calShoots.forEach(s => {
+          const p = byId.get(s.project_id);
+          if (p) add({ type: "shoot", title: p.name, sub: ["Съёмка", p.client].filter(Boolean).join(" · "), project: p.name, projectId: s.project_id, date: s.shoot_date, done: p.done });
+        });
+        (state.globalTasks || []).forEach(t => add({ type: "task", title: txt(t.title) || "Задача", sub: "Личная задача", project: "", projectId: "", taskId: t.id, personal: true, date: t.deadline, done: t.status === "Готово" }));
+        (_googleCalEvents || []).forEach(ev => add({ type: "google", title: txt(ev.title) || "Событие", sub: "Google Календарь", project: "", projectId: "", htmlLink: ev.htmlLink, date: ev.date }));
+        return out.sort(_calSort);
+      }
+
+      /* Одна и та же задача по нескольким сделкам в один день («Забронировать свет»
+         у четырёх съёмок) — одной строкой со счётчиком. */
+      function _calMerge(list, onlyDone) {
+        const out = [], seen = new Map();
+        list.forEach(ev => {
+          const key = ev.type === "task" && !ev.personal && (ev.done || !onlyDone) ? ev.date + "|" + ev.title + "|" + (ev.done ? 1 : 0) : "";
+          const hit = key && seen.get(key);
+          if (hit) { hit.n++; hit.deals.push(ev.project); return; }
+          const e = { ...ev, n: 1, deals: [ev.project] };
+          if (key) seen.set(key, e);
+          out.push(e);
+        });
+        return out;
+      }
+
+      function _calEvOpen(ev) {
+        if (ev.act !== undefined) return ev.act;
+        if (ev.n > 1) return `app.calOpenDay('${ev.date}')`;
+        if (ev.personal && ev.taskId) return `app.openGlobalTaskModal('${ev.taskId}')`;
+        if (ev.type === "task" && ev.projectId) return `app.openDealTasks('${ev.projectId}')`;
+        if (ev.projectId) return `app.openDeal('${ev.projectId}')`;
+        return ev.htmlLink ? `window.open('${escapeHtml(ev.htmlLink)}','_blank','noopener')` : "";
+      }
+
+      function calRow(ev) {
+        const t = CAL_TYPES[ev.type] || CAL_TYPES.google, amt = numberValue(ev.amount, 0), act = _calEvOpen(ev);
+        const sub = ev.n > 1 ? `${ev.n} ${plural(ev.n, "сделка", "сделки", "сделок")}: ${ev.deals.slice(0, ev.n > 4 ? 3 : 4).join(", ")}${ev.n > 4 ? ` и ещё ${ev.n - 3}` : ""}` : ev.sub;
+        const side = amt > 0 && (ev.type === "payment" || ev.type === "expense")
+          ? `<b class="cal-ev-sum">${ev.type === "payment" ? "+" : "−"}${money(amt)}</b>`
+          : ev.done ? `<span class="cal-ev-tag is-done">${icon("tick", 12)}${ev.type === "task" ? "готово" : ev.type === "shoot" ? "снято" : "сдано"}</span>`
+          : ev.late ? `<span class="cal-ev-tag is-late">${ev.when || "просрочено"}</span>` : "";
+        const tag = act ? "button" : "div";
+        return `<${tag}${act ? ` type="button" onclick="${act}"` : ""} class="cal-ev ${ev.type}${ev.done ? " is-done" : ""}${ev.late ? " is-late" : ""}" data-n="${ev.n || 1}" title="${escapeHtml(t.label + ": " + ev.title + (sub ? " · " + sub : ""))}">
+          <span class="cal-ev-ic" aria-hidden="true">${icon(t.ic, 15)}</span>
+          <span class="cal-ev-text"><b class="cal-ev-title">${escapeHtml(ev.title)}</b>${sub ? `<small class="cal-ev-sub">${escapeHtml(sub)}</small>` : ""}</span>
+          ${side}
+        </${tag}>`;
+      }
+
+      // Лента: слева число и день недели, справа события этого дня.
+      function calDays(list, withMonth) {
+        const today = todayIso(), days = [];
+        list.forEach(ev => { const last = days[days.length - 1]; if (last && last[0].date === ev.date) last.push(ev); else days.push([ev]); });
+        return days.map(evs => {
+          const d = _calDate(evs[0].date), now = evs[0].date === today;
+          return `<section class="cal-day${now ? " is-today" : ""}">
+            <div class="cal-day-date"><b>${d.getDate()}</b><small>${withMonth ? DP_MONTHS_GEN[d.getMonth()].slice(0, 3) : CAL_WD[d.getDay()]}</small></div>
+            <div class="cal-day-evs">${_calMerge(evs, true).map(calRow).join("")}</div>
+          </section>`;
+        }).join("");
+      }
+
+      let _calPastOpen = false;
+      function calPastToggle(open) { _calPastOpen = !!open; }
+
       function renderGlobalCalendar() {
         const today = todayIso();
         const calMonth = state.calendarMonth || today.slice(0, 7);
-        const selDay = state.calendarSelectedDay || "";
-        const calAllMode = state.calAllMode || false;
-        const calTypeFilter = state.calTypeFilter || "all";
-
+        const year = !!state.calAllMode;
+        const selDay = year ? "" : state.calendarSelectedDay || "";
+        const filter = state.calTypeFilter || "all";
         const [yr, mo] = calMonth.split("-").map(Number);
         const monthNames = ["Январь","Февраль","Март","Апрель","Май","Июнь","Июль","Август","Сентябрь","Октябрь","Ноябрь","Декабрь"];
+        const pad = (n) => String(n).padStart(2, "0");
+        const isoOf = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+        const shift = (n) => isoOf(new Date(yr, mo - 1 + n, 1)).slice(0, 7);
+        const isNow = calMonth === today.slice(0, 7);
 
-        /* Подпись денежного события в календаре. Раньше сюда шло `p.title` как
-           есть, и в ячейке стояло «+11 323 ₽ · undefined»: поле `title` ставит
-           normalizePayment, но платежи внутри `snapshot` сделки её проходят не
-           всегда — так приходят импортированные и созданные ботом. Пустое поле
-           и вовсе давало «+11 323 ₽ · ».
-           Порядок замен: своё название → название сделки (полезнее слова
-           «Платёж»: сумма и так видна, а вот ЧЬИ это деньги — нет) → родовое
-           слово, если нет и его. */
-        const _moneyEventTitle = (tx, projectName, fallback) =>
-          String(tx && tx.title || "").trim() || String(projectName || "").trim() || fallback;
+        const events = _calEvents();
+        const shown = events.filter(ev => filter === "all" || ev.type === filter);
+        const byDay = {};
+        shown.forEach(ev => { (byDay[ev.date] = byDay[ev.date] || []).push(ev); });
+        const period = year ? String(yr) + "-" : calMonth;
+        const inPeriod = events.filter(ev => ev.date.startsWith(period));
 
-        /* Собираем все события */
-        const events = [];
-        state.savedProjects.forEach(proj => {
-          // Активный проект добавляется отдельно ниже из live state.project/tasks/payments/
-          // expenses (актуальнее снапшота) — иначе его дедлайн/платежи/расходы дублируются.
-          if (proj.id === state.activeProjectId) return;
-          const snap = proj.snapshot || {};
-          if (proj.deadline) events.push({ date: proj.deadline, title: `Дедлайн: ${proj.name}`, type: "deadline", project: proj.name, projectId: proj.id });
-          (snap.tasks || []).filter(t => t.deadline).forEach(t => events.push({ date: t.deadline, title: t.title, type: "task", project: proj.name, projectId: proj.id }));
-          (snap.payments || []).filter(p => p.date).forEach(p => events.push({ date: p.date, title: _moneyEventTitle(p, proj.name, "Поступление"), type: "payment", project: proj.name, projectId: proj.id, amount: p.amount }));
-          (snap.expenses || []).filter(e => e.date).forEach(e => events.push({ date: e.date, title: _moneyEventTitle(e, proj.name, "Расход"), type: "expense", project: proj.name, projectId: proj.id, amount: e.amount }));
-        });
-        if (state.activeProjectId) {
-          if (state.project.deadline) events.push({ date: state.project.deadline, title: `Дедлайн: ${state.project.name}`, type: "deadline", project: state.project.name, projectId: state.activeProjectId });
-          state.tasks.filter(t => t.deadline).forEach(t => { if (!events.find(e => e.title === t.title && e.date === t.deadline)) events.push({ date: t.deadline, title: t.title, type: "task", project: state.project.name, projectId: state.activeProjectId }); });
-          state.payments.filter(p => p.date).forEach(p => events.push({ date: p.date, title: _moneyEventTitle(p, state.project.name, "Поступление"), type: "payment", project: state.project.name, projectId: state.activeProjectId, amount: p.amount }));
-          state.expenses.filter(e => e.date).forEach(e => events.push({ date: e.date, title: _moneyEventTitle(e, state.project.name, "Расход"), type: "expense", project: state.project.name, projectId: state.activeProjectId, amount: e.amount }));
-        }
-        /* Личные задачи (не привязанные к проекту) — тоже события календаря.
-           Их не было здесь ни разу: собирали только сделки, а пустой экран
-           «Задач» при этом обещает словами «задачи с дедлайном попадут в
-           календарь». Личная задача — единственный вид задачи, который заводит
-           человек без открытой сделки (и именно её ставит себе исполнитель на
-           съёмке), то есть обещание не выполнялось ровно в своём случае. */
-        (state.globalTasks || []).filter(t => t.deadline).forEach(t => events.push({
-          date: t.deadline, title: t.title, type: "task", project: "Личная задача",
-          projectId: "", taskId: t.id, personal: true,
-        }));
-        (_googleCalEvents || []).forEach(ev => events.push({ date: ev.date, title: ev.title, type: "google", project: "Google Calendar", projectId: "", htmlLink: ev.htmlLink }));
+        /* Сводка периода: сколько пришло, сколько ушло и ближайший дедлайн. Плитка
+           нажимается и оставляет в сетке и списке только свой тип. */
+        const of = (type) => inPeriod.filter(e => e.type === type);
+        const sum = (type) => of(type).reduce((s, e) => s + numberValue(e.amount, 0), 0);
+        const nextDl = events.find(e => e.type === "deadline" && !e.done && e.date >= today);
+        const lateDl = of("deadline").filter(e => e.late).length, lateT = of("task").filter(e => e.late).length, doneT = of("task").filter(e => e.done).length;
+        const tile = (type, label, value, sub, cls) => `
+          <button type="button" class="cal-sum-tile ${cls}${filter === type ? " is-on" : ""}" aria-pressed="${filter === type}"
+            onclick="app.calSetTypeFilter('${filter === type ? "all" : type}')" title="${filter === type ? "Показать все события" : "Показать только: " + label.toLowerCase()}">
+            <span class="cal-sum-lbl">${statIc(label)}<span>${label}</span></span>
+            <b title="${escapeHtml(value)}">${value}</b>
+            <small title="${escapeHtml(sub)}">${sub}</small>
+          </button>`;
+        const nP = of("payment").length, nE = of("expense").length, nT = of("task").length;
+        const tiles = `<div class="cal-summary">
+          ${tile("payment", "Поступления", money(sum("payment")), `${nP} ${plural(nP, "платёж", "платежа", "платежей")}`, "is-inc")}
+          ${tile("expense", "Расходы", money(sum("expense")), `${nE} ${plural(nE, "расход", "расхода", "расходов")}`, "is-exp")}
+          ${tile("deadline", "Дедлайны", String(of("deadline").length), lateDl ? `${lateDl} ${plural(lateDl, "просрочен", "просрочено", "просрочено")}` : nextDl ? "ближайший " + _calWhen(nextDl.date) : "впереди нет", "is-dl" + (lateDl ? " is-late" : ""))}
+          ${tile("task", "Задачи", String(nT), [lateT ? `${lateT} ${plural(lateT, "просрочена", "просрочено", "просрочено")}` : "", nT ? `${doneT} готово` : "с датой нет"].filter(Boolean).join(" · "), "is-task" + (lateT ? " is-late" : ""))}
+        </div>`;
 
-        /* Индекс событий по дате.
-           Внутри дня события идут ПО ВАЖНОСТИ, а не в порядке сбора. В ячейку
-           помещаются две подписи, остальное сворачивается в «+N ещё», и
-           27 сентября показывало задачу с авансом, а «Дедлайн: Свадьба, Пермь»
-           прятало под «+1 ещё» — ровно то, ради чего в календарь и заходят.
-           Порядок сбора шёл по спискам сделки (задачи → платежи → расходы), то
-           есть зависел от того, чего в сделке больше, а не от смысла. */
-        const _calEventRank = { deadline: 0, task: 1, google: 2, payment: 3, expense: 4 };
-        const eventsByDay = {};
-        events.forEach(ev => {
-          if (!ev.date) return;
-          if (!eventsByDay[ev.date]) eventsByDay[ev.date] = [];
-          eventsByDay[ev.date].push(ev);
-        });
-        Object.keys(eventsByDay).forEach(d => {
-          eventsByDay[d].sort((a, b) =>
-            (_calEventRank[a.type] ?? 9) - (_calEventRank[b.type] ?? 9));
-        });
+        /* Клетка месяца. Одно событие в дне получает две строки: у денег сумма и от
+           кого, у сдачи имя сделки целиком. Два и три — по строке на каждое. */
+        const cell = (d, other) => {
+          const iso = isoOf(d), evs = byDay[iso] || [], items = _calMerge(evs), max = items.length > 3 ? 2 : 3;
+          const wd = (d.getDay() + 6) % 7;
+          const cls = ["cal-cell", other && "other-month", iso === today && "today", iso === selDay && "selected", wd > 4 && "weekend",
+            iso < today && "is-past", items.length < 3 && "is-roomy", items.length === 1 && "is-solo"].filter(Boolean).join(" ");
+          return `
+            <div class="${cls}" data-day="${iso}" onclick="app.calSelectDay('${iso}')" title="${escapeHtml(_calDayTitle(iso))}">
+              <span class="cal-day-num">${d.getDate()}</span>
+              <button class="cal-day-add no-print" onclick="event.stopPropagation();app.createGlobalTaskOn('${iso}')" title="Добавить задачу на ${escapeHtml(formatDate(iso))}" aria-label="Добавить задачу на ${escapeHtml(formatDate(iso))}">${icon("plus", 11)}</button>
+              <div class="cal-dots">${items.slice(0, items.length > 4 ? 3 : 4).map(ev => `<span class="cal-dot-item ${ev.type}${ev.done ? " is-done" : ""}"></span>`).join("")}${items.length > 4 ? `<span class="cal-dots-more">+${items.length - 3}</span>` : ""}</div>
+              ${items.slice(0, max).map(ev => {
+                const amt = numberValue(ev.amount, 0);
+                const text = amt > 0 && (ev.type === "payment" || ev.type === "expense")
+                  ? `<b>${ev.type === "payment" ? "+" : "−"}${money(amt)}</b><span class="cal-event-who"> ${escapeHtml(ev.title)}</span>`
+                  : `${ev.done ? icon("tick", 11) : ev.type === "shoot" ? icon("camera", 11) : ""}${escapeHtml(ev.title)}${ev.n > 1 ? ` ×${ev.n}` : ""}`;
+                return `<span class="cal-event-label ${ev.type}${ev.done ? " is-done" : ""}${ev.late ? " is-late" : ""}" title="${escapeHtml(CAL_TYPES[ev.type].label + ": " + ev.title + (ev.sub ? " · " + ev.sub : ""))}">${text}</span>`;
+              }).join("")}
+              ${items.length > max ? `<span class="gcal-more">+${items.length - max} ещё</span>` : ""}
+            </div>`;
+        };
+        const monthGrid = () => {
+          const lead = (new Date(yr, mo - 1, 1).getDay() + 6) % 7, total = new Date(yr, mo, 0).getDate();
+          const n = Math.ceil((lead + total) / 7) * 7;
+          return `<div class="cal-weekdays">${["Пн","Вт","Ср","Чт","Пт","Сб","Вс"].map(d => `<div class="cal-weekday">${d}</div>`).join("")}</div>
+            <div class="cal-grid-wrap">${Array.from({ length: n }, (_, i) => cell(new Date(yr, mo - 1, i - lead + 1), i < lead || i >= lead + total)).join("")}</div>`;
+        };
 
-        /* Строим сетку */
-        const firstDay = new Date(yr, mo - 1, 1);
-        const lastDay = new Date(yr, mo, 0);
-        const startDow = (firstDay.getDay() + 6) % 7; // Пн=0
-        const totalDays = lastDay.getDate();
+        /* Год: двенадцать месяцев сразу. До 514 «Год» менял только цифры в плитках, а
+           сетка оставалась от одного месяца. Нажатие на месяц открывает его. */
+        const yearGrid = () => `<div class="cal-year">${monthNames.map((name, i) => {
+          const key = `${yr}-${pad(i + 1)}`, evs = shown.filter(e => e.date.startsWith(key));
+          const inc = evs.reduce((s, e) => s + (e.type === "payment" ? numberValue(e.amount, 0) : 0), 0);
+          const dl = evs.filter(e => e.type === "deadline").length;
+          const note = [inc ? `<b>+${money(inc)}</b>` : "", dl ? `${dl} ${plural(dl, "сдача", "сдачи", "сдач")}` : ""].filter(Boolean).join(" · ")
+            || (evs.length ? `${evs.length} ${plural(evs.length, "дело", "дела", "дел")}` : "пусто");
+          const lead = (new Date(yr, i, 1).getDay() + 6) % 7, total = new Date(yr, i + 1, 0).getDate();
+          return `<button type="button" class="cal-ym${key === today.slice(0, 7) ? " is-now" : ""}${evs.length ? "" : " is-empty"}" onclick="app.calOpenMonth('${key}')" title="Открыть: ${name.toLowerCase()} ${yr}">
+            <span class="cal-ym-head"><b>${name}</b><small>${note}</small></span>
+            <span class="cal-ym-days" aria-hidden="true">${"<i></i>".repeat(lead)}${Array.from({ length: total }, (_, d) => {
+              const iso = `${key}-${pad(d + 1)}`, first = (byDay[iso] || [])[0];
+              return `<i class="${first ? first.type + (first.done ? " is-done" : "") : ""}${iso === today ? " is-today" : ""}">${d + 1}</i>`;
+            }).join("")}</span>
+          </button>`;
+        }).join("")}</div>`;
 
-        const cells = [];
-        for (let i = 0; i < startDow; i++) {
-          const d = new Date(yr, mo - 1, -startDow + i + 1);
-          cells.push({ day: d.getDate(), month: d.getMonth() + 1, year: d.getFullYear(), other: true });
-        }
-        for (let d = 1; d <= totalDays; d++) cells.push({ day: d, month: mo, year: yr, other: false });
-        const remaining = (7 - cells.length % 7) % 7;
-        for (let i = 1; i <= remaining; i++) cells.push({ day: i, month: mo % 12 + 1, year: mo === 12 ? yr + 1 : yr, other: true });
+        /* Лента событий. В текущем месяце прошедшее свёрнуто: 30-го числа до
+           сегодняшнего дня приходилось листать весь месяц. В «Годе» лента нужна
+           только под фильтром, иначе это сотни строк. */
+        const log = () => {
+          if (year && filter === "all") return "";
+          const list = shown.filter(ev => ev.date.startsWith(period));
+          const key = calMonth + "|" + year + "|" + filter;
+          if (key !== _calEventsLimitKey) { _calEventsLimitKey = key; _calEventsVisibleLimit = CAL_EVENTS_PAGE_SIZE; }
+          // Лимит только на развёрнутую часть: иначе длинное прошлое прятало бы сегодня.
+          const fold = isNow && !year && filter === "all";
+          const past = fold ? list.filter(e => e.date < today) : [], ahead = fold ? list.slice(past.length) : list;
+          const rest = ahead.slice(0, _calEventsVisibleLimit), hidden = ahead.length - rest.length;
+          const count = (n) => `${n} ${plural(n, "событие", "события", "событий")}`;
+          return `<div class="cal-log">
+            <div class="cal-log-head">
+              <h2>${year ? yr + " год" : monthNames[mo - 1]}</h2><span class="u-meta">${count(list.length)}</span>
+              ${filter !== "all" ? `<button type="button" class="cal-type-chip active" onclick="app.calSetTypeFilter('all')" title="Показать все события">${{ deadline: "Дедлайны", task: "Задачи", payment: "Поступления", expense: "Расходы" }[filter] || ""}${icon("close", 11)}</button>` : ""}
+            </div>
+            ${!list.length ? `<p class="cal-log-empty">${filter !== "all" ? "Такого здесь нет." : "Событий нет."} Нажмите на день, чтобы добавить задачу.</p>` : `
+            ${past.length ? `<details class="cal-past"${_calPastOpen || !rest.length ? " open" : ""} ontoggle="app.calPastToggle(this.open)">
+              <summary>${icon("chevron", 12)}<b>Прошло</b><span>${past.length}</span></summary><div class="cal-days">${calDays(past)}</div></details>` : ""}
+            ${rest.length ? `<div class="cal-days">${calDays(rest, year)}</div>` : ""}
+            ${hidden > 0 ? `<button class="btn no-print cal-log-more" onclick="app.calEventsShowMore()">Показать ещё ${Math.min(CAL_EVENTS_PAGE_SIZE, hidden)} · осталось ${hidden}</button>` : ""}`}
+          </div>`;
+        };
 
-        function padZ(n) { return String(n).padStart(2, "0"); }
-        function cellDate(c) { return `${c.year}-${padZ(c.month)}-${padZ(c.day)}`; }
+        const dayPanel = () => {
+          if (!selDay) return "";
+          const evs = events.filter(e => e.date === selDay);
+          return `<div class="cal-day-panel cal-side-card">
+            <div class="cal-side-head">
+              <h2>${_calDayTitle(selDay).split(", ")[0]}<small>${_calDayTitle(selDay).split(", ")[1]}, ${_calWhen(selDay)}</small></h2>
+              <button class="btn small primary" onclick="app.createGlobalTaskOn('${selDay}')" title="Своя задача на ${escapeHtml(formatDate(selDay))}">${icon("plus", 13)} Задача</button>
+              <button class="btn small cal-day-close" onclick="app.calSelectDay('')" aria-label="Закрыть день" title="Закрыть день">${icon("close", 13)}</button>
+            </div>
+            ${evs.length ? _calMerge(evs, true).map(e => calRow(e.n > 1 ? { ...e, act: "" } : e)).join("") : `<p class="cal-side-empty">Свободный день.</p>`}
+          </div>`;
+        };
 
-        /* Предыдущий/следующий месяц и год */
-        function prevMonth() { const d = new Date(yr, mo - 2, 1); return `${d.getFullYear()}-${padZ(d.getMonth()+1)}`; }
-        function nextMonth() { const d = new Date(yr, mo, 1); return `${d.getFullYear()}-${padZ(d.getMonth()+1)}`; }
-        function prevYear() { return `${yr - 1}-${padZ(mo)}`; }
-        function nextYear() { return `${yr + 1}-${padZ(mo)}`; }
+        const upcoming = () => {
+          const lateAll = _calMerge(shown.filter(e => e.late)), late = lateAll.slice(-4), next = _calMerge(shown.filter(e => e.date >= today && !e.done)).slice(0, 8);
+          const days = [];
+          next.forEach(ev => { const last = days[days.length - 1]; if (last && last[0].date === ev.date) last.push(ev); else days.push([ev]); });
+          return `<div class="cal-side-card cal-up">
+            <div class="cal-side-head"><h2>Ближайшие</h2>
+              ${selDay ? "" : `<button class="btn small primary" onclick="app.createGlobalTaskOn('${today}')" title="Своя задача на сегодня">${icon("plus", 13)} Задача</button>`}</div>
+            <div class="cal-up-list">
+              ${late.length ? `<section class="cal-up-day is-late"><h3>Просрочено<span>${lateAll.length > late.length ? `${late.length} из ${lateAll.length}` : ""}</span></h3>${late.map(e => calRow({ ...e, when: _calWhen(e.date) })).join("")}</section>` : ""}
+              ${days.map(evs => { const d = _calDate(evs[0].date), n = _calDaysTo(evs[0].date);
+                return `<section class="cal-up-day${n === 0 ? " is-today" : ""}"><h3>${n === 0 ? "Сегодня" : n === 1 ? "Завтра" : `${d.getDate()} ${DP_MONTHS_GEN[d.getMonth()]}, ${CAL_WD[d.getDay()]}`}<span>${n > 1 ? _calWhen(evs[0].date) : ""}</span></h3>${evs.map(calRow).join("")}</section>`; }).join("")}
+              ${late.length || days.length ? "" : `<p class="cal-side-empty">Впереди пусто. Нажмите на день, чтобы добавить задачу.</p>`}
+            </div>
+          </div>`;
+        };
 
-        /* События выбранного дня */
-        const selEvents = selDay ? (eventsByDay[selDay] || []) : [];
-
-        const typeLabel = { deadline: "Дедлайн", task: "Задача", payment: "Платёж", expense: "Расход", google: "Google" };
-        const typeColor = { deadline: "var(--red)", task: "var(--blue)", payment: "var(--green)", expense: "var(--orange)", google: "var(--primary)" };
-        // Те же типы, но для ТЕКСТА: сырые --red/--green/--orange одинаковы в обеих
-        // темах и на светлом фоне дают 3.0-4.2:1. Точкам-маркерам это не мешает.
-        const typeTextColor = { deadline: "var(--text-danger)", task: "var(--text-info)", payment: "var(--text-success)", expense: "var(--text-warning)", google: "var(--primary-text)" };
-
-
+        const step = year ? 12 : 1, unit = year ? "год" : "месяц";
         return `
           <div class="panel">
-            ${/* Навигация одной строкой (01.10.2026, «лучшее ли это решение по
-                  навигации?» — нет): было два способа сменить месяц (стрелки и
-                  ряд из 13 кнопок), два фильтра по типу (плитки и кнопки над
-                  списком) и легенда, повторявшая плитки. Стало: «‹ Месяц ▾ ›»
-                  (по названию — сетка месяцев), «Месяц / Год», «Сегодня»; один
-                  фильтр — плитки; день и ближайшие события — справа. */""}
             <div class="cal-top">
               <div class="cal-header-title">
                 <h1>${h1Icon("calendar")}Календарь</h1>
-                <p class="cal-header-sub">Дедлайны, задачи и деньги по всем проектам. Нажмите на день, чтобы посмотреть, что в нём.</p>
+                <p class="cal-header-sub">Сдачи, съёмки, задачи и деньги по всем сделкам.</p>
               </div>
               <div class="cal-nav3 no-print">
-                <button class="cal-nav2-arrow" onclick="app.calSetMonth('${calAllMode ? prevYear() : prevMonth()}')" title="${calAllMode ? "Предыдущий год" : "Предыдущий месяц"}" aria-label="${calAllMode ? "Предыдущий год" : "Предыдущий месяц"}">‹</button>
+                ${/* «Сегодня» появляется, когда ушёл из текущего месяца. */""}
+                ${year || !isNow ? `<button class="cal-nav2-today" onclick="app.calOpenDay('${today}')">Сегодня</button>` : ""}
+                <button class="cal-nav2-arrow" onclick="app.calSetMonth('${shift(-step)}')" title="Предыдущий ${unit}" aria-label="Предыдущий ${unit}">${icon("back", 14)}</button>
                 <details class="cal-month-pick">
-                  <summary title="Выбрать месяц">${calAllMode ? yr + " год" : `${monthNames[mo - 1]} ${yr}`}${icon("chevron", 11)}</summary>
+                  <summary title="Выбрать месяц">${year ? yr + " год" : `${monthNames[mo - 1]} ${yr}`}${icon("chevron", 11)}</summary>
                   <div class="cal-month-pop">
                     <div class="cal-month-pop-year">
-                      <button type="button" onclick="app.calSetMonth('${prevYear()}')" aria-label="Предыдущий год">‹</button>
+                      <button type="button" onclick="app.calSetMonth('${shift(-12)}')" aria-label="Предыдущий год">${icon("back", 13)}</button>
                       <b>${yr}</b>
-                      <button type="button" onclick="app.calSetMonth('${nextYear()}')" aria-label="Следующий год">›</button>
+                      <button type="button" onclick="app.calSetMonth('${shift(12)}')" aria-label="Следующий год">${icon("chevron", 13)}</button>
                     </div>
                     <div class="cal-month-pop-grid">
                       ${monthNames.map((name, i) => {
-                        const key = `${yr}-${padZ(i + 1)}`;
-                        const on = !calAllMode && mo === i + 1;
-                        const now = key === today.slice(0, 7);
-                        return `<button type="button" class="${on ? "is-on" : ""}${now ? " is-now" : ""}" onclick="app.calSetMonth('${key}');app.calSetAllMode(false)">${name.slice(0, 3)}</button>`;
+                        const key = `${yr}-${pad(i + 1)}`;
+                        return `<button type="button" class="${!year && mo === i + 1 ? "is-on" : ""}${key === today.slice(0, 7) ? " is-now" : ""}" onclick="app.calOpenMonth('${key}')">${name.slice(0, 3)}</button>`;
                       }).join("")}
                     </div>
                   </div>
                 </details>
-                <button class="cal-nav2-arrow" onclick="app.calSetMonth('${calAllMode ? nextYear() : nextMonth()}')" title="${calAllMode ? "Следующий год" : "Следующий месяц"}" aria-label="${calAllMode ? "Следующий год" : "Следующий месяц"}">›</button>
+                <button class="cal-nav2-arrow" onclick="app.calSetMonth('${shift(step)}')" title="Следующий ${unit}" aria-label="Следующий ${unit}">${icon("chevron", 14)}</button>
                 <span class="cal-mode-seg" role="group" aria-label="Период">
-                  <button type="button" class="${calAllMode ? "" : "is-on"}" aria-pressed="${!calAllMode}" onclick="app.calSetAllMode(false)">Месяц</button>
-                  <button type="button" class="${calAllMode ? "is-on" : ""}" aria-pressed="${calAllMode}" onclick="app.calSetAllMode(true)">Год</button>
+                  <button type="button" class="${year ? "" : "is-on"}" aria-pressed="${!year}" onclick="app.calSetAllMode(false)">Месяц</button>
+                  <button type="button" class="${year ? "is-on" : ""}" aria-pressed="${year}" onclick="app.calSetAllMode(true)">Год</button>
                 </span>
-                ${/* Кнопка появляется, когда ушёл из текущего месяца: на нём самом она горела
-                      главной фиолетовой и ничего не делала. */""}
-                ${calAllMode || `${yr}-${padZ(mo)}` !== today.slice(0, 7) ? `<button class="cal-nav2-today" onclick="app.calSetMonth('${today.slice(0,7)}');app.calSelectDay('${today}');app.calSetAllMode(false)">Сегодня</button>` : ""}
               </div>
             </div>
-
-            ${/* Сводка периода (30.09.2026, «улучши календарь»): сколько пришло,
-                  сколько ушло и ближайший дедлайн — то, ради чего в календарь
-                  заходят, раньше приходилось складывать по ячейкам в уме. Плитка
-                  нажимается и оставляет в сетке и списке только свой тип. */""}
-            ${(() => {
-              const inPeriod = events.filter(ev => ev.date && ev.date.startsWith(calAllMode ? String(yr) : `${yr}-${padZ(mo)}`));
-              const sum = (type) => inPeriod.filter(e => e.type === type).reduce((s, e) => s + numberValue(e.amount, 0), 0);
-              const inc = sum("payment"), exp = sum("expense");
-              const dls = inPeriod.filter(e => e.type === "deadline");
-              const next = events.filter(e => e.type === "deadline" && e.date >= today).sort((a, b) => a.date.localeCompare(b.date))[0];
-              const daysTo = next ? Math.round((new Date(next.date + "T00:00:00") - new Date(today + "T00:00:00")) / 864e5) : null;
-              const tile = (type, label, value, sub, cls) => `
-                <button type="button" class="cal-sum-tile ${cls}${calTypeFilter === type ? " is-on" : ""}" aria-pressed="${calTypeFilter === type}"
-                  onclick="app.calSetTypeFilter('${calTypeFilter === type ? "all" : type}')" title="${calTypeFilter === type ? "Показать все события" : "Показать только: " + label.toLowerCase()}">
-                  <span class="cal-sum-lbl">${statIc(label)}<span>${label}</span></span>
-                  <b title="${escapeHtml(value)}">${value}</b>
-                  <small title="${escapeHtml(sub)}">${sub}</small>
-                </button>`;
-              return `<div class="cal-summary">
-                ${tile("payment", "Поступления", money(inc), `${inPeriod.filter(e => e.type === "payment").length} ${plural(inPeriod.filter(e => e.type === "payment").length, "платёж", "платежа", "платежей")}`, "is-inc")}
-                ${tile("expense", "Расходы", money(exp), `${inPeriod.filter(e => e.type === "expense").length} ${plural(inPeriod.filter(e => e.type === "expense").length, "расход", "расхода", "расходов")}`, "is-exp")}
-                ${tile("deadline", "Дедлайны", String(dls.length), next ? `ближайший ${daysTo === 0 ? "сегодня" : daysTo === 1 ? "завтра" : "через " + daysTo + " " + plural(daysTo, "день", "дня", "дней")}` : "впереди нет", "is-dl")}
-                ${tile("task", "Задачи", String(inPeriod.filter(e => e.type === "task").length), "с дедлайном", "is-task")}
-              </div>`;
-            })()}
-
-
-            <div class="cal-body">
-            <div class="cal-main">
-            <!-- Дни недели -->
-            <div class="cal-weekdays">
-              ${["Пн","Вт","Ср","Чт","Пт","Сб","Вс"].map((d,i) => `<div class="cal-weekday ${i>=5 ? "weekend" : ""}">${d}</div>`).join("")}
-            </div>
-
-            <!-- Сетка дней -->
-            <div class="cal-grid-wrap">
-              ${cells.map(c => {
-                const iso = cellDate(c);
-                const dayEvs = (eventsByDay[iso] || []).filter(ev => calTypeFilter === "all" || ev.type === calTypeFilter);
-                const isToday = iso === today;
-                const isSel = iso === selDay;
-                const isWeekend = (cells.indexOf(c) % 7) >= 5;
-                const classes = `cal-cell ${c.other ? "other-month" : ""} ${isToday ? "today" : ""} ${isSel ? "selected" : ""} ${isWeekend && !c.other ? "weekend" : ""} ${iso < today && !isToday ? "is-past" : ""} ${dayEvs.some(e => e.type === "deadline") ? "has-deadline" : ""}`;
-                const MAX_LABELS = 2;
-                return `
-                  <div class="${classes}" onclick="app.calSelectDay('${iso}')" title="${iso}">
-                    <span class="cal-day-num">${c.day}</span>
-                    <button class="cal-day-add no-print" onclick="event.stopPropagation();app.createGlobalTaskOn('${iso}')" title="Добавить задачу на ${escapeHtml(formatDate(iso))}" aria-label="Добавить задачу на ${escapeHtml(formatDate(iso))}">
-                      ${icon("plus", 11)}
-                    </button>
-                    <div class="cal-dots">
-                      ${dayEvs.slice(0, 4).map(ev => `<span class="cal-dot-item ${ev.type}" title="${escapeHtml(ev.title)}"></span>`).join("")}
-                    </div>
-                    ${/* В ячейке у денежных событий стояло их НАЗВАНИЕ, а по
-                          умолчанию оно одинаковое для всех: «Платёж», «Расход»,
-                          «Поступление». В августе у владельца шестнадцать событий,
-                          и почти все подписаны одним словом — календарь сообщал,
-                          что «что-то было», и молчал о том, что именно. Сумма
-                          отвечает на главный вопрос и занимает столько же места;
-                          название идёт следом и обрезается многоточием. */""}
-                    ${dayEvs.slice(0, MAX_LABELS).map(ev => {
-                      const money$ = (ev.type === "payment" || ev.type === "expense") && numberValue(ev.amount, 0) > 0
-                        ? (ev.type === "payment" ? "+" : "−") + money(ev.amount) : "";
-                      /* У дедлайна в ячейке — только имя сделки (07.12.2026). Подпись
-                         «Дедлайн: …» съедала половину плашки, и у каждой оставалось
-                         «Дедлайн: Ре…»: что за сделка, не прочесть. Что это дедлайн,
-                         говорит красный цвет плашки (как у плитки «Дедлайны» над
-                         календарём), а полное «Дедлайн: …» остаётся в подсказке. */
-                      const label = ev.type === "deadline" ? (ev.project || String(ev.title || "").replace(/^Дедлайн:\s*/, "")) : ev.title;
-                      /* 513: у денег в клетке одна сумма. «+82 600 ₽ · А…» обрезалось на
-                         первой букве имени в каждой клетке: имя не прочесть, а месяц
-                         пестрит многоточиями. От кого деньги, говорят подсказка и
-                         панель дня справа. */
-                      const text = money$
-                        ? `${money$}<span class="cal-event-who"> · ${escapeHtml(label)}</span>` : escapeHtml(label);
-                      /* Проект в подсказке — только если он не то же самое, что
-                         подпись: у денежного события без своего названия подписью
-                         служит имя сделки, и подсказка выходила бы «Лукойл — ролик
-                         · Лукойл — ролик». */
-                      return `<span class="cal-event-label ${ev.type}" title="${escapeHtml(ev.title)}${ev.project && ev.project !== ev.title ? " · " + escapeHtml(ev.project) : ""}">${text}</span>`;
-                    }).join("")}
-                    ${/* На телефоне ячейка 48px, и «+1 ещё» ломалось на две строки
-                          («+1» / «ещё»). Там слово прячется: рядом и так точки событий. */""}
-                    ${dayEvs.length > MAX_LABELS ? `<span class="gcal-more">+${dayEvs.length - MAX_LABELS}<span class="gcal-more-word"> ещё</span></span>` : ""}
-                  </div>
-                `;
-              }).join("")}
-            </div>
-
-            <!-- Events list with All/Month toggle + type filter -->
-            ${(() => {
-              const typeFilters = [
-                { id: "all", label: "Все" },
-                { id: "deadline", label: "Дедлайны" },
-                { id: "task", label: "Задачи" },
-                { id: "payment", label: "Платежи" },
-                { id: "expense", label: "Расходы" },
-                ...((_googleCalEvents || []).length ? [{ id: "google", label: "Google" }] : []),
-              ];
-              const listEvents = (calAllMode ? [...events] : events.filter(ev => ev.date && ev.date.startsWith(`${yr}-${padZ(mo)}`)))
-                .filter(ev => calTypeFilter === "all" || ev.type === calTypeFilter)
-                // В пределах одного дня — та же важность, что в ячейках сетки:
-                // дедлайн выше задачи, задача выше денег.
-                .sort((a,b) => a.date.localeCompare(b.date)
-                  || (_calEventRank[a.type] ?? 9) - (_calEventRank[b.type] ?? 9));
-              // Пагинация — как в каталоге и списках сделок. Лимит сбрасывается при
-              // смене месяца, режима «весь год» и фильтра по типу: иначе после
-              // сужения выборки кнопка осталась бы взведённой на прошлый набор.
-              const _calKey = calMonth + "|" + (calAllMode ? "year" : "month") + "|" + calTypeFilter;
-              if (_calKey !== _calEventsLimitKey) { _calEventsLimitKey = _calKey; _calEventsVisibleLimit = CAL_EVENTS_PAGE_SIZE; }
-              const pagedEvents = listEvents.slice(0, _calEventsVisibleLimit);
-              const calHiddenCount = listEvents.length - pagedEvents.length;
-              return `
-              <div style="margin-top:18px">
-                <!-- Фильтр по типу + счётчик -->
-                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:12px">
-                  <span style="font-size:12px;font-weight:750;color:var(--muted);margin-right:2px">${calAllMode ? yr + " год" : monthNames[mo-1] + " " + yr}:</span>
-                  ${/* Кнопки-фильтры по типу здесь были — повторяли плитки сводки сверху. */""}
-                  ${calTypeFilter !== "all" ? `<button type="button" class="cal-type-chip active" onclick="app.calSetTypeFilter('all')" title="Показать все события">${escapeHtml((typeFilters.find(f => f.id === calTypeFilter) || {}).label || "")} · сбросить</button>` : ""}
-                  <span style="font-size:12px;color:var(--muted);margin-left:auto">${listEvents.length} ${plural(listEvents.length, "событие", "события", "событий")}</span>
-                </div>
-                ${!listEvents.length
-                  ? `<p style="text-align:center;color:var(--muted);font-size:13px;padding:16px 0">Нет событий${calTypeFilter!=="all"?" по выбранному типу":calAllMode?"":" в этом месяце"}. Нажми на день, чтобы добавить задачу.</p>`
-                  : `<div class="cal-list">
-                  ${/* Список — по дням, с заголовком даты: в строках одна и та же
-                        дата повторялась десятки раз, а сумма пряталась в серой
-                        подписи. Теперь дата — заголовок группы, сумма — справа в
-                        цвете типа (30.09.2026). */""}
-                  ${pagedEvents.map((ev, i) => {
-                    const isToday = ev.date === today;
-                    const isPast = ev.date < today;
-                    const newDay = i === 0 || pagedEvents[i - 1].date !== ev.date;
-                    const d = new Date(ev.date + "T00:00:00");
-                    const dayHead = newDay ? `<div class="cal-list-day${isToday ? " is-today" : ""}"><b>${d.getDate()} ${["января","февраля","марта","апреля","мая","июня","июля","августа","сентября","октября","ноября","декабря"][d.getMonth()]}</b><span>${["вс","пн","вт","ср","чт","пт","сб"][d.getDay()]}${isToday ? " · сегодня" : ""}</span></div>` : "";
-                    const amt = numberValue(ev.amount, 0);
-                    return `${dayHead}
-                    <div class="cal-list-row${isPast && !isToday ? " is-past" : ""}${isToday ? " is-today" : ""}" style="--c:${typeColor[ev.type]}"
-                      onclick="${ev.personal && ev.taskId ? `app.openGlobalTaskModal('${ev.taskId}')` : ev.type === "task" && ev.projectId ? `app.openDealTasks('${ev.projectId}')` : ev.projectId ? `app.openDeal('${ev.projectId}')` : ev.htmlLink ? `window.open('${escapeHtml(ev.htmlLink)}','_blank')` : `app.calSelectDay('${ev.date}')`}">
-                      <span class="cal-list-dot" aria-hidden="true"></span>
-                      <div class="cal-list-text">
-                        ${/* title — строка режется многоточием, полное название в подсказке. */""}
-                        <div class="cal-list-title" title="${escapeHtml(ev.title)}">${escapeHtml(ev.title)}</div>
-                        <div class="u-meta">${[amt > 0 && (ev.type === "payment" || ev.type === "expense") ? typeLabel[ev.type] : "", ev.project && ev.project !== ev.title ? ev.project : ""].filter(Boolean).map(escapeHtml).join(" · ")}</div>
-                      </div>
-                      ${amt > 0 && (ev.type === "payment" || ev.type === "expense") ? `<b class="cal-list-sum" style="color:${typeTextColor[ev.type]}">${ev.type === "payment" ? "+" : "−"}${money(amt)}</b>` : `<span class="cal-list-type" style="color:${typeTextColor[ev.type]}">${escapeHtml(typeLabel[ev.type] || "")}</span>`}
-                    </div>`;
-                  }).join("")}
-                  ${calHiddenCount > 0 ? `
-                    <button class="btn no-print" style="align-self:center;margin-top:6px"
-                      onclick="app.calEventsShowMore()">Показать ещё ${Math.min(CAL_EVENTS_PAGE_SIZE, calHiddenCount)} · осталось ${calHiddenCount}</button>` : ""}
-                  </div>`
-                }
-              </div>`;
-            })()}
-            </div>
-            <aside class="cal-side">
-            <!-- Selected day panel -->
-            ${selDay ? `
-              <div class="cal-day-panel cal-side-card">
-                <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px">
-                  <h3 style="margin:0;font-size:15px" title="${escapeHtml(formatDate(selDay))}">${(() => { const d = new Date(selDay + "T00:00:00"); return `${d.getDate()} ${["января","февраля","марта","апреля","мая","июня","июля","августа","сентября","октября","ноября","декабря"][d.getMonth()]}, ${["вс","пн","вт","ср","чт","пт","сб"][d.getDay()]}`; })()}${selDay === today ? " · сегодня" : ""}</h3>
-                  ${/* Подписанная кнопка вместо «+» в ячейке: на телефоне это
-                        единственный путь завести задачу на день, а на мыши —
-                        второй, читаемый (у «+» в ячейке подписи нет вовсе). */""}
-                  <div style="display:flex;align-items:center;gap:8px;flex:0 0 auto">
-                    <button class="btn small primary" onclick="app.createGlobalTaskOn('${selDay}')"
-                      title="Своя задача на ${escapeHtml(formatDate(selDay))}">${icon("plus", 13)} Задача</button>
-                    <button class="btn small" onclick="app.calSelectDay('')" aria-label="Закрыть день">${icon("close", 13)}</button>
-                  </div>
-                </div>
-                ${selEvents.length ? selEvents.map(ev => `
-                  <div class="cal-day-event-row" style="cursor:${ev.projectId || ev.taskId || ev.htmlLink ? "pointer" : "default"}"
-                    onclick="${ev.personal && ev.taskId ? `app.openGlobalTaskModal('${ev.taskId}')` : ev.type === "task" && ev.projectId ? `app.openDealTasks('${ev.projectId}')` : ev.projectId ? `app.openDeal('${ev.projectId}')` : ev.htmlLink ? `window.open('${escapeHtml(ev.htmlLink)}','_blank')` : ""}">
-                    <div class="cal-day-event-type" style="background:${typeColor[ev.type]}"></div>
-                    <div class="cal-day-event-info">
-                      <h4>${escapeHtml(ev.title)}</h4>
-                      <p>${escapeHtml(ev.project || "")}${ev.amount ? ` · ${money(ev.amount)}` : ""} · <span style="color:${typeTextColor[ev.type]};font-weight:750">${typeLabel[ev.type] || ""}</span></p>
-                    </div>
-                    
-                  </div>
-                `).join("") : emptyState({ icon: "calendar", size: "sm", text: "Событий нет" })}
-              </div>
-            ` : ""}
-
-            ${!selDay ? (() => {
-              const next = events.filter(ev => ev.date >= today && (calTypeFilter === "all" || ev.type === calTypeFilter))
-                .sort((a, b) => a.date.localeCompare(b.date) || (_calEventRank[a.type] ?? 9) - (_calEventRank[b.type] ?? 9)).slice(0, 7);
-              return `<div class="cal-side-card">
-                <div class="cal-side-head"><h3>Ближайшие</h3>
-                  <button class="btn small primary" onclick="app.createGlobalTaskOn('${today}')" title="Своя задача на сегодня">${icon("plus", 13)} Задача</button></div>
-                ${next.length ? next.map(ev => {
-                  const d = new Date(ev.date + "T00:00:00");
-                  const amt = numberValue(ev.amount, 0);
-                  return `<button type="button" class="cal-up-row" style="--c:${typeColor[ev.type]}" onclick="app.calSetMonth('${ev.date.slice(0, 7)}');app.calSelectDay('${ev.date}');app.calSetAllMode(false)">
-                    <span class="cal-up-date"><b>${d.getDate()}</b><small>${["янв","фев","мар","апр","май","июн","июл","авг","сен","окт","ноя","дек"][d.getMonth()]}</small></span>
-                    <span class="cal-up-text"><b title="${escapeHtml(ev.title)}">${escapeHtml(ev.title)}</b>${(() => { const sub = (ev.date === today ? "сегодня" : typeLabel[ev.type] || "") + (ev.project && ev.project !== ev.title ? " · " + ev.project : ""); return `<small title="${escapeHtml(sub)}">${escapeHtml(sub)}</small>`; })()}</span>
-                    ${amt > 0 && (ev.type === "payment" || ev.type === "expense") ? `<b class="cal-up-sum" style="color:${typeTextColor[ev.type]}">${ev.type === "payment" ? "+" : "−"}${money(amt)}</b>` : ""}
-                  </button>`;
-                }).join("") : `<p class="u-meta" style="margin:6px 0 0">Впереди событий нет. Нажмите на день в календаре, чтобы добавить задачу.</p>`}
-              </div>`;
-            })() : ""}
-            </aside>
+            <div class="cal-body${year ? " is-year" : ""}${selDay ? " has-day" : ""}">
+              ${tiles}
+              <div class="cal-main">${year ? yearGrid() : monthGrid()}</div>
+              ${year ? "" : `<aside class="cal-side">${dayPanel()}${upcoming()}</aside>`}
+              ${log()}
             </div>
           </div>
         `;
@@ -32243,16 +32192,29 @@ grant execute on function update_telegram_recipients(uuid, jsonb) to authenticat
       /* ═══════════════════════════════════════════════════════
          УПРАВЛЕНИЕ КАЛЕНДАРЁМ
       ═══════════════════════════════════════════════════════ */
+      // Текущий месяц хранится пустым: иначе «2026-12» прилипал, и в январе календарь
+      // открывался на декабре.
       function calSetMonth(month) {
-        state.calendarMonth = month;
+        state.calendarMonth = month === todayIso().slice(0, 7) ? "" : month;
         state.calendarSelectedDay = "";
         save();
         render();
       }
+      function calOpenMonth(month) { state.calAllMode = false; calSetMonth(month); }
+      function calOpenDay(day) {
+        state.calAllMode = false;
+        state.calendarMonth = day.slice(0, 7) === todayIso().slice(0, 7) ? "" : day.slice(0, 7);
+        state.calendarSelectedDay = "";
+        calSelectDay(day);
+      }
       function calSelectDay(day) {
-        state.calendarSelectedDay = day;
+        // Второе нажатие на тот же день закрывает его.
+        state.calendarSelectedDay = day && day === state.calendarSelectedDay ? "" : day;
         save();
         render();
+        // Пока день не стоит колонкой справа, он открывается под сеткой: показываем его.
+        if (state.calendarSelectedDay && window.innerWidth < 1400) document.querySelector(".cal-day-panel")
+          ?.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
       }
       function calSetAllMode(val) {
         state.calAllMode = !!val;
@@ -38292,6 +38254,9 @@ Email: _____________________              Email: _____________________
 
         calSetMonth,
         calSelectDay,
+        calOpenDay,
+        calOpenMonth,
+        calPastToggle,
         calSetAllMode,
         calSetTypeFilter,
 

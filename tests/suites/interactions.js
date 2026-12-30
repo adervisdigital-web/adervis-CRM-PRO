@@ -668,8 +668,8 @@ module.exports = async function ({ browser, baseUrl, test }) {
       await own.page.waitForTimeout(600);
 
       const shown = await own.page.evaluate(() => ({
-        inDayPanel: [...document.querySelectorAll(".cal-day-panel .cal-day-event-info h4")].map((h) => h.textContent.trim()),
-        panelSub: [...document.querySelectorAll(".cal-day-panel .cal-day-event-info p")].map((p) => p.textContent.trim()),
+        inDayPanel: [...document.querySelectorAll(".cal-day-panel .cal-ev-title")].map((h) => h.textContent.trim()),
+        panelSub: [...document.querySelectorAll(".cal-day-panel .cal-ev-sub")].map((p) => p.textContent.trim()),
       }));
       assert(shown.inDayPanel.includes("Забрать камеру из проката"),
         "личной задачи нет в её дне: " + JSON.stringify(shown.inDayPanel));
@@ -678,7 +678,7 @@ module.exports = async function ({ browser, baseUrl, test }) {
 
       // Клик по ней открывает саму задачу, а не уводит в чужой проект
       await own.page.evaluate(() => {
-        const row = [...document.querySelectorAll(".cal-day-panel .cal-day-event-row")]
+        const row = [...document.querySelectorAll(".cal-day-panel .cal-ev")]
           .find((r) => /Забрать камеру/.test(r.innerText));
         row.click();
       });
@@ -747,7 +747,7 @@ module.exports = async function ({ browser, baseUrl, test }) {
       // С 01.10.2026 счётчик один — над списком (строка легенды с вторым убрана).
       // Он обязан совпадать с числом строк списка — тем, что нарисовано.
       assert(счётчики.length >= 1, "не нашёл счётчик календаря: " + JSON.stringify(счётчики));
-      const строк = await own.page.evaluate(() => document.querySelectorAll("#appContent .cal-list-row").length);
+      const строк = await own.page.evaluate(() => [...document.querySelectorAll("#appContent .cal-log .cal-ev")].reduce((s, x) => s + Number(x.dataset.n), 0));
       assertEqual(Number(счётчики[0].match(/\d+/)[0]), строк,
         "счётчик над списком не совпадает с числом событий в списке: " + счётчики[0]);
       // Согласование числа со словом: 1 событие, 2 события, 5 событий.
@@ -5568,7 +5568,8 @@ module.exports = async function ({ browser, baseUrl, test }) {
           selected: {},
           tasks: [{ id: "ct1", title: "Согласовать раскадровку", deadline: "${сегодня}", status: "Новая" }],
           payments: [{ id: "cp1", date: "${сегодня}", amount: 45000, title: "Аванс" }],
-          expenses: [],
+          // До трёх событий день показывает целиком (514), сворачивает с четырёх.
+          expenses: [{ id: "ce1", date: "${сегодня}", amount: 3000, title: "Такси" }],
         },
       }, {
         id: "cal2", name: "Свадьба, Пермь", client: "Иванов И.", total: 95000, paid: 0,
@@ -5591,7 +5592,7 @@ module.exports = async function ({ browser, baseUrl, test }) {
 
       const r = await p.evaluate((iso) => {
         const ячейка = [...document.querySelectorAll(".cal-cell")].find((c) =>
-          (c.getAttribute("title") || "") === iso);
+          c.dataset.day === iso);
         const подписи = ячейка
           ? [...ячейка.querySelectorAll(".cal-event-label")].map((x) => x.textContent.trim())
           : null;
@@ -5610,21 +5611,75 @@ module.exports = async function ({ browser, baseUrl, test }) {
       }, сегодня);
 
       assert(r.подписи, "не нашёл сегодняшнюю ячейку календаря");
-      assertEqual(r.событийВдне, 3, "в дне должно быть три события, найдено " + r.событийВдне);
+      assertEqual(r.событийВдне, 4, "в дне должно быть четыре события, найдено " + r.событийВдне);
       assert(r.свёрнуто, "для проверки нужен день, где часть событий свёрнута в «+N ещё»");
       assert(r.виды[0] && r.подписи[0] === "Свадьба, Пермь",
         "первой в ячейке стоит не дедлайн: " + JSON.stringify(r.подписи));
       assert(!r.подписи.some((x) => /^Дедлайн:/.test(x)),
         "в ячейке снова «Дедлайн: …» — имя сделки обрезается: " + JSON.stringify(r.подписи));
-      assert(!r.подписи.some((x) => /Аванс/.test(x)),
+      assert(!r.подписи.some((x) => /45\s*000|Аванс/.test(x)),
         "деньги вытеснили из ячейки более важное событие: " + JSON.stringify(r.подписи));
 
       // В списке под сеткой порядок тот же.
       const порядок = await p.evaluate(() =>
-        [...document.querySelectorAll("#appContent .cal-list-row .cal-list-title")]
-          .map((x) => x.textContent.trim()).slice(0, 3));
+        [...document.querySelectorAll("#appContent .cal-log .cal-ev")]
+          .map((x) => x.textContent.replace(/\s+/g, " ").trim()).slice(0, 3));
       assert(/Дедлайн/.test(порядок[0] || ""),
         "в списке под календарём дедлайн не первый в своём дне: " + JSON.stringify(порядок));
+    } finally {
+      await ctx.close();
+    }
+  });
+
+  /* Владелец 30.12.2026 по скриншоту календаря: «давай тут улучшать». Было: в
+     клетках пять раз «Аванс» и ни разу чей; сданная сделка и готовая задача горели
+     как просроченные; «Год» показывал один месяц; на телефоне выбранный день
+     открывался под списком всего месяца. */
+  await test("календарь: у денег имя сделки, готовое тихо, просрочка отдельно, год из 12 месяцев", async () => {
+    const { ctx, p } = await bootWithState(`
+      const d = new Date(), p2 = (x) => String(x).padStart(2, "0");
+      const iso = (n) => { const t = new Date(d.getFullYear(), d.getMonth(), d.getDate() + n); return t.getFullYear() + "-" + p2(t.getMonth() + 1) + "-" + p2(t.getDate()); };
+      const deal = (id, name, crmStatus, deadline, snapshot) => ({ id, name, client: "Кофейня", total: 100000, paid: 0, crmStatus, deadline, createdAt: iso(-40), updatedAt: iso(-40),
+        snapshot: Object.assign({ project: { name, crmStatus, deadline }, selected: {}, tasks: [], payments: [], expenses: [] }, snapshot) });
+      st.savedProjects = [
+        deal("k1", "Ролик открытия", "В работе", iso(-2), { payments: [{ id: "x1", date: iso(0), amount: 45000, title: "Аванс" }] }),
+        deal("k2", "Сданный фильм", "Сдано", iso(-3), {}),
+        deal("k5", "Кривая дата", "В работе", "2026-13-45", {}),
+        deal("k3", "Рилсы", "В работе", "", { tasks: [{ id: "t1", title: "Забронировать свет", deadline: iso(1), status: "Новая" }] }),
+        deal("k4", "Подкаст", "В работе", "", { tasks: [{ id: "t2", title: "Забронировать свет", deadline: iso(1), status: "Новая" }] }),
+      ];
+      st.activeProjectId = ""; st.payments = []; st.expenses = []; st.tasks = []; st.globalTasks = [];
+    `, { width: 1440, height: 950 });
+    try {
+      await p.evaluate(() => window.app.go("global-calendar"));
+      await p.waitForTimeout(600);
+      const r = await p.evaluate(() => {
+        const t = (e) => e.textContent.replace(/\s+/g, " ").trim(), all = (s) => [...document.querySelectorAll("#appContent " + s)];
+        return {
+          деньги: all(".cal-event-label.payment").map(t),
+          просрочено: all(".cal-up-day.is-late .cal-ev-title").map(t),
+          сдано: all(".cal-event-label.deadline.is-done").map(t),
+          задача: all(".cal-up .cal-ev.task").map((e) => [e.dataset.n, t(e.querySelector(".cal-ev-sub"))]),
+        };
+      });
+      assert(r.деньги.some((x) => /45\s*000/.test(x) && /Ролик открытия/.test(x)), "деньги в клетке без имени сделки: " + JSON.stringify(r.деньги));
+      assertEqual(r.просрочено.join("|"), "Ролик открытия", "в «Просрочено» не то, что горит");
+      // Начало месяца: сданная три дня назад могла остаться в прошлом месяце вне сетки.
+      assert(r.сдано.every((x) => x === "Сданный фильм"), "готовым отмечено не то: " + JSON.stringify(r.сдано));
+      assertEqual(r.задача.length, 1, "одинаковая задача двух сделок не сложилась в одну строку");
+      assertEqual(r.задача[0][0], "2", "у сложенной задачи не тот счётчик");
+      assert(/Рилсы, Подкаст/.test(r.задача[0][1]), "у сложенной задачи не названы сделки: " + r.задача[0][1]);
+
+      await p.evaluate(() => window.app.calSetAllMode(true));
+      await p.waitForTimeout(400);
+      const год = await p.evaluate(() => ({ месяцев: document.querySelectorAll(".cal-ym").length, сетка: document.querySelectorAll(".cal-cell").length, сегодня: document.querySelectorAll(".cal-ym-days .is-today").length }));
+      assertEqual(год.месяцев, 12, "в «Годе» не двенадцать месяцев");
+      assertEqual(год.сетка, 0, "в «Годе» осталась сетка одного месяца");
+      assertEqual(год.сегодня, 1, "сегодня в годе не отмечено");
+      await p.evaluate(() => document.querySelectorAll(".cal-ym")[4].click());
+      await p.waitForTimeout(400);
+      const май = await p.evaluate(() => ({ имя: document.querySelector(".cal-month-pick summary").textContent.trim(), клеток: document.querySelectorAll(".cal-cell").length }));
+      assert(/^Май/.test(май.имя) && май.клеток >= 28, "нажатие на месяц в «Годе» его не открыло: " + JSON.stringify(май));
     } finally {
       await ctx.close();
     }
@@ -7912,6 +7967,21 @@ module.exports = async function ({ browser, baseUrl, test }) {
       await p.waitForFunction(() => [...document.querySelectorAll("#appContent button")].some((b) => /Создать тайминг/.test(b.textContent)), null, { timeout: 5000 });
       assert(/id=eq\.11111111-2222-3333-4444-777777777777/.test(удалено), "удаление ушло не по id тайминга: " + удалено);
       assertEqual(await p.$$eval(".tm-row", (els) => els.length), 0, "после удаления на экране остались блоки тайминга");
+
+      /* 514: съёмочный день из тайминга виден в общем календаре. Чужая или
+         удалённая сделка (её нет в списке) строки не даёт. */
+      const когда = await p.evaluate(() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; });
+      await ctx.unroute("**/rest/v1/project_timings*");
+      await ctx.route("**/rest/v1/project_timings*", (r) => r.fulfill({ status: 200, contentType: "application/json",
+        body: JSON.stringify([{ project_id: "d0", title: "День 1", shoot_date: когда }, { project_id: "нет-такой", title: "Чужая", shoot_date: когда }]) }));
+      await p.evaluate(() => window.app.go("global-calendar"));
+      await p.waitForSelector(".cal-event-label.shoot", { timeout: 5000 });
+      const съёмки = await p.evaluate(() => ({
+        вСетке: document.querySelectorAll(".cal-event-label.shoot").length,
+        сбоку: [...document.querySelectorAll(".cal-up .cal-ev.shoot .cal-ev-sub")].map((x) => x.textContent.trim()),
+      }));
+      assertEqual(съёмки.вСетке, 1, "в сетке не одна съёмка: сделка без записи в списке тоже попала");
+      assert(/^Съёмка/.test(съёмки.сбоку[0] || ""), "в «Ближайших» нет съёмки: " + JSON.stringify(съёмки.сбоку));
     } finally {
       await ctx.close();
     }
