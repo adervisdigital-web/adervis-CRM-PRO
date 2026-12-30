@@ -260,7 +260,7 @@
     }
 
     [data-theme="light"] {
-      --bg: #f0f2f5;
+      --bg: #f4f4f9;
       --bg2: #ffffff;
       --panel: rgba(255, 255, 255, .98);
       --panel2: rgba(244, 246, 249, .98);
@@ -309,7 +309,7 @@
          скрытый промах: --text-success был var(--green-strong) = #15803d, и на фоне
          страницы --bg #f0f2f5 это 4.47:1 — ниже AA. Пробник a11y ловил его только на
          белых панелях (5.02:1), поэтому тест молчал. */
-      --text-success: #14783c;
+      --text-success: #116a34;
       --text-danger:  #c81e1e;
       --text-info:    var(--blue-strong);
       --text-warning: #b8400c;
@@ -367,7 +367,7 @@
     }
     [data-theme="light"][data-accent="emerald"] {
       --primary: #047857; --primary2: #10b981; --primary-rgb: 4 120 87;
-      --primary-text: #14783c; --primary-on-tint: #14532d;
+      --primary-text: #116a34; --primary-on-tint: #14532d;
     }
 
     [data-accent="amber"] {
@@ -385,7 +385,7 @@
     }
     [data-theme="light"][data-accent="teal"] {
       --primary: #0f766e; --primary2: #0d9488; --primary-rgb: 15 118 110;
-      --primary-text: #0e6b64; --primary-on-tint: #115e59;
+      --primary-text: #0e6b64; --primary-on-tint: #0d504b;
     }
 
     [data-accent="graphite"] {
@@ -412,8 +412,8 @@
 
     [data-theme="light"] body {
       background:
-        radial-gradient(circle at top left, rgb(var(--primary-rgb) / .06), transparent 40%),
-        linear-gradient(160deg, #f0f2f5 0%, #e6e9ee 100%);
+        radial-gradient(820px 480px at top left, rgb(var(--primary-rgb) / .06), transparent),
+        var(--bg);
     }
 
     [data-theme="light"] .topbar {
@@ -451,8 +451,11 @@
       overflow-x: hidden;
       font-family: var(--font-ui);
       background:
-        radial-gradient(circle at top left, rgb(var(--primary-rgb) / .12), transparent 40%),
-        linear-gradient(180deg, var(--bg) 0%, var(--bg2) 100%);
+        /* Свет в углу постоянного размера. Был круг в 40% страницы: у длинного
+           раздела («Каталог») он накрывал весь экран фиолетовым, у короткого почти
+           пропадал, и один интерфейс выглядел двумя разными темами. */
+        radial-gradient(820px 480px at top left, rgb(var(--primary-rgb) / .13), transparent),
+        var(--bg);
       color: var(--text);
     }
 
@@ -1218,7 +1221,9 @@
 
     .btn {
       border: 1px solid var(--line);
-      background: rgba(15, 23, 42, .45);
+      /* Нейтральная подложка из цвета текста: прежняя rgba(15,23,42) была синей
+         и на фиолетово-чёрных панелях читалась чужим пятном. */
+      background: color-mix(in srgb, var(--text) 5%, transparent);
       color: var(--text);
       border-radius: var(--r-lg);
       /* 7px по вертикали — как у .btn.small: разницу между обычной и мелкой
@@ -2469,7 +2474,7 @@
     .price {
       font-size: 23px;
       font-weight: 700;
-      font-family: var(--font-display);
+      font-family: var(--font-ui);
       font-variant-numeric: tabular-nums;
       letter-spacing: -0.02em;
       white-space: nowrap;
@@ -2647,7 +2652,7 @@
 
     .summary-total strong {
       font-size: 28px;
-      font-family: var(--font-display);
+      font-family: var(--font-ui);
       font-variant-numeric: tabular-nums;
       letter-spacing: -.03em;
     }
@@ -4101,7 +4106,7 @@
       display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
     }
     .pkg-card-price {
-      font-family: 'Space Grotesk', sans-serif; font-weight: 900; font-size: 22px;
+      font-family: var(--font-ui); font-weight: 700; font-size: 22px;
       font-variant-numeric: tabular-nums; color: var(--text); margin-bottom: 6px; letter-spacing: -.02em;
     }
     /* Подпись под ценой пакета: число посчитано за один съёмочный день. Стоит
@@ -4231,7 +4236,7 @@
       background: var(--panel); border: 1px solid var(--line);
     }
     .data-stat__num {
-      font-family: var(--font-display); font-weight: 800; font-size: 18px;
+      font-family: var(--font-ui); font-weight: 700; font-size: 18px;
       font-variant-numeric: tabular-nums; line-height: 1.15;
     }
     .data-stat__lbl { font-size: 12px; color: var(--muted); line-height: 1.35; }
@@ -4239,7 +4244,7 @@
       .seg-switch.wrap button { flex: 1 1 calc(50% - 4px); min-width: 0; }
     }
 
-    .pkg-note { font-size: 12px; color: var(--muted); font-style: italic; background: var(--panel2); padding: 6px 10px; border-radius: var(--r-sm); margin: 0 0 12px; line-height: 1.4; }
+    .pkg-note { font-size: 12px; color: var(--muted); margin: 0 0 12px; line-height: 1.45; }
     /* wrap обязателен: в ряду четыре элемента — «В смету», «Ссылка клиенту» и две
        иконки (звезда, скрыть). На 320px они перестали помещаться, и подпись
        вылезала за край карточки на 3px — поймал сторож «подпись не наезжает на
@@ -4378,12 +4383,6 @@
       box-shadow: var(--shadow);
       margin-bottom: 14px;
     }
-    .deal-bar-top {
-      display: flex; justify-content: space-between;
-      align-items: flex-start; gap: 16px; margin-bottom: 14px;
-    }
-    .deal-bar-title h2 { margin: 0; font-size: 20px; }
-    .deal-bar-title p { margin: 4px 0 0; font-size: 13px; }
     .deal-bar-meta {
       display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
     }
@@ -4752,7 +4751,7 @@
     .db-money-sum b {
       /* 18px, не 22: над панелью стоят плитки главной (16,5–19px), и суммы
          второстепенного блока были громче главного ряда (владелец 01.10.2026). */
-      font-family: var(--font-display); font-size: 18px; font-weight: 700; line-height: 1.15;
+      font-family: var(--font-ui); font-size: 18px; font-weight: 700; line-height: 1.15;
       font-variant-numeric: tabular-nums; letter-spacing: -.01em; white-space: nowrap;
     }
     /* Подпись — обычным регистром (владелец 30.09.2026: заглавные «ДОХОД / РАСХОД»
@@ -5003,7 +5002,7 @@
     }
     .pf-plan-days { font-size: 13px; color: var(--muted); white-space: nowrap; }
     .pf-plan-days b {
-      font-family: var(--font-display); font-size: 26px; font-weight: 700; color: var(--text);
+      font-family: var(--font-ui); font-size: 26px; font-weight: 700; color: var(--text);
       font-variant-numeric: tabular-nums; margin-right: 2px;
     }
     .pf-plan-track {
@@ -6057,7 +6056,7 @@
       background: rgba(255,255,255,.04);
     }
     [data-theme="light"] .stage-header {
-      background: rgba(0,0,0,.025);
+      background: rgb(var(--primary-rgb) / .035);
     }
     /* min-width: 0 — то самое, без чего flex-элемент отказывается сжиматься ниже
        ширины своего содержимого и выталкивает соседа наружу (min-width по умолчанию
@@ -6234,7 +6233,7 @@
     .fin-table tbody tr:hover td { background: rgba(255,255,255,.05); }
     .fin-table tbody tr:hover .amount-cell { text-decoration: underline dotted; }
     [data-theme="light"] .fin-table tbody tr:hover td { background: rgba(0,0,0,.04); }
-    .fin-table .amount-cell { font-weight: 900; font-size: 14px; text-align: right; white-space: nowrap; font-family: var(--font-display); font-variant-numeric: tabular-nums; }
+    .fin-table .amount-cell { font-weight: 900; font-size: 14px; text-align: right; white-space: nowrap; font-family: var(--font-ui); font-variant-numeric: tabular-nums; }
     .fin-table .amount-cell.income { color: var(--text-success); }
     .fin-table .amount-cell.expense { color: var(--text-danger); }
     [data-theme="light"] .fin-table .amount-cell.income { color: var(--text-success); }
@@ -6535,7 +6534,7 @@
     .plans-page .plan-price { margin: 0 0 16px; padding-bottom: 16px; border-bottom: 1px dashed var(--line); font-size: inherit; font-weight: inherit; }
     .plan-price-row { display: flex; align-items: baseline; gap: 6px; }
     .plan-price-num {
-      display: inline-block; font-family: var(--font-display); font-size: 34px; font-weight: 700;
+      display: inline-block; font-family: var(--font-ui); font-size: 34px; font-weight: 700;
       line-height: 1.05; letter-spacing: -.02em; font-variant-numeric: tabular-nums;
     }
     .plan-price-num.is-free, .plan-price-num.is-discount { color: var(--text-success); }
@@ -7949,16 +7948,6 @@
       -webkit-appearance: none; appearance: none; margin: 0;
     }
     input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
-    .modal-save-btn {
-      padding: 12px 28px; border-radius: var(--r-pill); border: none;
-      font-size: 15px; font-weight: 900; cursor: pointer; transition: var(--dur-1);
-      color: var(--on-color);
-    }
-    .modal-save-btn.income { background: var(--green); }
-    .modal-save-btn.expense { background: var(--red); }
-    .modal-save-btn:disabled { opacity: .45; cursor: default; }
-    .modal-save-btn:not(:disabled):hover { opacity: .85; transform: translateY(-1px); }
-
     /* ── COMPACT TASK CARDS ───────────────────────── */
     .task-title-input {
       flex: 1; background: transparent; border: none;
@@ -10579,7 +10568,7 @@ body.portal-mode .nav { display: none !important; }
 .calc-need-title { font-size: 16px; font-weight: 700; line-height: 1.25; }
 .calc-need-sub { font-size: 13px; color: var(--muted); line-height: 1.45; }
 .calc-need-from {
-  margin-top: auto; padding-top: 10px; font-family: var(--font-display);
+  margin-top: auto; padding-top: 10px; font-family: var(--font-ui);
   font-size: 15px; font-weight: 700; color: var(--primary-text); font-variant-numeric: tabular-nums;
 }
 
@@ -10599,7 +10588,7 @@ body.portal-mode .nav { display: none !important; }
   font-size: 11px; font-weight: 700; letter-spacing: .02em;
 }
 .calc-tier-name { font-size: 17px; font-weight: 800; font-family: var(--font-display); }
-.calc-tier-price { font-size: 22px; font-weight: 800; font-family: var(--font-display); font-variant-numeric: tabular-nums; }
+.calc-tier-price { font-size: 22px; font-weight: 700; font-family: var(--font-ui); font-variant-numeric: tabular-nums; }
 .calc-tier-desc { margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--text); }
 .calc-tier-for { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--muted); }
 .calc-tier-list { margin: 4px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 5px; }
@@ -10617,7 +10606,7 @@ body.portal-mode .nav { display: none !important; }
 }
 .calc-result-label { font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; font-weight: 700; }
 .calc-result-sum {
-  margin: 6px 0 8px; font-family: var(--font-display); font-weight: 800;
+  margin: 6px 0 8px; font-family: var(--font-ui); font-weight: 700;
   font-size: clamp(34px, 8vw, 48px); line-height: 1.05; font-variant-numeric: tabular-nums;
 }
 .calc-result-meta { font-size: 14px; color: var(--muted); line-height: 1.5; }
@@ -11426,7 +11415,7 @@ button.is-busy::before {
 .fin-dot.is-inc { background: var(--green); }
 .fin-dot.is-exp { background: var(--red); }
 .fin-period-num {
-  font-family: var(--font-display); font-size: 22px; font-weight: 700; line-height: 1.1;
+  font-family: var(--font-ui); font-size: 22px; font-weight: 700; line-height: 1.1;
   font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .fin-period-num.is-inc, .fin-period-num.is-pos { color: var(--text-success); }
@@ -11512,7 +11501,7 @@ button.is-busy::before {
 .item:hover .line-quick, .item:focus-within .line-quick { opacity: 1; }
 @media (hover: none) { .line-quick { opacity: 1; } }
 .est-head-total {
-  font-family: var(--font-display); font-size: 22px; font-weight: 700; line-height: 1.1;
+  font-family: var(--font-ui); font-size: 22px; font-weight: 700; line-height: 1.1;
   font-variant-numeric: tabular-nums; color: var(--text);
 }
 @keyframes estOpen { from { opacity: 0; transform: translateY(-6px); } }
@@ -11596,7 +11585,7 @@ button.summary-adjust-row:hover { border-color: rgb(var(--primary-rgb) / .45); }
 .summary-adjust-lbl svg { color: var(--muted); }
 .estimate-discount-btn.is-set .summary-adjust-lbl svg { color: var(--text-success); }
 .summary-adjust-add { display: inline-flex; align-items: center; gap: 4px; padding-right: 4px; font-size: 12.5px; font-weight: 700; color: var(--primary-text); }
-.summary-adjust-row strong { font-family: var(--font-display); font-weight: 700; font-variant-numeric: tabular-nums; padding-right: 4px; }
+.summary-adjust-row strong { font-family: var(--font-ui); font-weight: 700; font-variant-numeric: tabular-nums; padding-right: 4px; }
 .summary-tax-row select, .summary-tax-row .uu-select-btn {
   width: auto; max-width: 150px; min-height: 30px; height: 30px; padding: 3px 28px 3px 10px;
   font-size: 12.5px; border-radius: var(--r-sm);
@@ -11627,7 +11616,7 @@ button.summary-adjust-row:hover { border-color: rgb(var(--primary-rgb) / .45); }
 .obx-card-head { display: flex; align-items: center; gap: 6px; margin-bottom: 2px; font-size: 12px; font-weight: 700; color: var(--muted); }
 .obx-line { display: flex; align-items: center; gap: 9px; font-size: 13px; }
 .obx-line > span:not([style]) { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.obx-line b, .obx-total b { font-family: var(--font-display); font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.obx-line b, .obx-total b { font-family: var(--font-ui); font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .obx-total { display: flex; align-items: baseline; justify-content: space-between; margin-top: auto; padding-top: 8px; border-top: 1px dashed var(--line); font-size: 13px; color: var(--muted); }
 .obx-total b { font-size: 22px; color: var(--text); }
 .obx-send {
@@ -11665,7 +11654,7 @@ button.summary-adjust-row:hover { border-color: rgb(var(--primary-rgb) / .45); }
   background: rgb(var(--primary-rgb) / .08); font-size: 12.5px; font-weight: 650;
 }
 .obx-kp span { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.obx-kp b { font-family: var(--font-display); font-weight: 700; font-variant-numeric: tabular-nums; }
+.obx-kp b { font-family: var(--font-ui); font-weight: 700; font-variant-numeric: tabular-nums; }
 .obx-kp svg { color: var(--primary-text); }
 .obx-cursor {
   position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc((100% - 8px) / 5);
@@ -11882,10 +11871,10 @@ button.summary-adjust-row:hover { background: rgb(var(--primary-rgb) / .06); bor
   background: var(--panel); border: 1px solid var(--line); box-shadow: inset 3px 0 0 var(--c);
 }
 .obx-kpi span { font-size: 11.5px; font-weight: 700; color: var(--muted); }
-.obx-kpi b { font-family: var(--font-display); font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--c); white-space: nowrap; }
+.obx-kpi b { font-family: var(--font-ui); font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--c); white-space: nowrap; }
 .obx-txr { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 30px; font-size: 12.5px; border-bottom: 1px solid var(--line); }
 .obx-txr:last-child { border-bottom: 0; }
-.obx-txr b { font-family: var(--font-display); font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.obx-txr b { font-family: var(--font-ui); font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .obx-txr b.is-in { color: var(--text-success); }
 .obx-txr b.is-out { color: var(--text-danger); }
 .obx-bars-row { flex: 1 1 auto; display: flex; align-items: flex-end; gap: 8px; min-height: 60px; }
@@ -11965,7 +11954,7 @@ button.summary-adjust-row:hover { background: rgb(var(--primary-rgb) / .06); bor
 .obx-badge { position: absolute; top: -10px; left: 14px; padding: 2px 9px; border-radius: var(--r-pill); background: var(--primary); color: var(--on-color); font-size: 11px; font-weight: 800; }
 .obx-tier-n { font-family: var(--font-display); font-size: 17px; }
 .obx-tier > small { font-size: 11.5px; color: var(--muted); }
-.obx-tier-p { margin: 8px 0 10px; font-family: var(--font-display); font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.obx-tier-p { margin: 8px 0 10px; font-family: var(--font-ui); font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .obx-tier-p small { font-family: inherit; font-size: 12px; color: var(--muted); font-weight: 600; margin-left: 2px; }
 .obx-tier-btn {
   position: relative; margin-top: auto; display: grid; place-items: center; min-height: 34px; border-radius: var(--r-md);
@@ -12121,7 +12110,7 @@ button.summary-adjust-row:hover { background: rgb(var(--primary-rgb) / .06); bor
 .cal-sum-tile.is-dl { --c: var(--red); } .cal-sum-tile.is-task { --c: var(--blue); }
 .cal-sum-lbl { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; min-width: 0; font-size: 12.5px; font-weight: 600; color: var(--muted); }
 .cal-sum-lbl > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cal-sum-tile b { font-family: var(--font-display); font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cal-sum-tile b { font-family: var(--font-ui); font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cal-sum-tile small { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 760px) { .cal-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); } .cal-sum-tile { padding: 11px 13px; } .cal-sum-tile b { font-size: 17px; } }
 
@@ -12147,7 +12136,7 @@ button.summary-adjust-row:hover { background: rgb(var(--primary-rgb) / .06); bor
 .cal-list-dot { width: 8px; height: 8px; border-radius: 50%; flex: 0 0 8px; background: var(--c); }
 .cal-list-text { flex: 1 1 auto; min-width: 0; }
 .cal-list-title { font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.cal-list-sum { flex: 0 0 auto; font-family: var(--font-display); font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cal-list-sum { flex: 0 0 auto; font-family: var(--font-ui); font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .cal-list-type { flex: 0 0 auto; font-size: 12px; font-weight: 700; white-space: nowrap; }
 
 /* Подсказка слева в полосе, когда искать нечего (пустая смета / бюджет одной суммой). */
@@ -12224,7 +12213,7 @@ button.summary-adjust-row:hover { background: rgb(var(--primary-rgb) / .06); bor
 .cal-up-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
 .cal-up-text b { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cal-up-text small { font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.cal-up-sum { flex: 0 0 auto; font-family: var(--font-display); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cal-up-sum { flex: 0 0 auto; font-family: var(--font-ui); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* ── Клиенты: итоги плитками, карточка одной раскладки (01.10.2026) ────── */
 .clients-summary { margin: 2px 0 16px; }
@@ -12234,7 +12223,7 @@ button.summary-adjust-row:hover { background: rgb(var(--primary-rgb) / .06); bor
 .client-card-nums > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .client-card-nums small { font-size: 11px; color: var(--muted); font-weight: 600; }
 .client-card-nums b, .client-card-nums .client-deals-link {
-  font-family: var(--font-display); font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums;
+  font-family: var(--font-ui); font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .client-card-nums .client-deals-link { display: inline-flex; align-items: center; gap: 3px; padding: 0; border: 0; background: none; color: var(--primary-text); cursor: pointer; }
@@ -12290,7 +12279,7 @@ button.summary-adjust-row:hover { background: rgb(var(--primary-rgb) / .06); bor
 .cpr-stage { display: inline-flex; align-items: center; gap: 6px; color: var(--text); font-weight: 600; }
 .cpr-stage i { width: 8px; height: 8px; border-radius: 50%; background: var(--st-color, var(--muted)); }
 .cpr-money { flex: 0 0 auto; display: flex; flex-direction: column; align-items: flex-end; gap: 3px; min-width: 150px; }
-.cpr-total { font-family: var(--font-display); font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cpr-total { font-family: var(--font-ui); font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .cpr-total.is-none { font-family: inherit; font-size: 13px; font-weight: 600; color: var(--muted); }
 .cpr-pay { font-size: 12px; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .cpr-ok { color: var(--text-success, var(--green)); font-weight: 600; }
@@ -12427,7 +12416,7 @@ button.summary-adjust-row:hover { background: rgb(var(--primary-rgb) / .06); bor
 .lp-plan-badge { position: absolute; top: -11px; left: 22px; padding: 3px 10px; border-radius: var(--r-pill); font-size: 12px; font-weight: 700; color: var(--on-color); background: var(--primary); }
 .lp-plan-name { font-size: 18px; font-weight: 800; } .lp-plan-name small { display: block; margin-top: 2px; font-size: 13px; font-weight: 500; color: var(--muted); }
 .lp-plan-price { margin: 14px 0 12px; display: flex; align-items: baseline; gap: 6px; }
-.lp-plan-price b { font-family: var(--font-display); font-size: 32px; font-variant-numeric: tabular-nums; } .lp-plan-price span { color: var(--muted); font-size: 14px; }
+.lp-plan-price b { font-family: var(--font-ui); font-size: 32px; font-variant-numeric: tabular-nums; } .lp-plan-price span { color: var(--muted); font-size: 14px; }
 .lp-plan ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .lp-plan li { display: flex; gap: 8px; font-size: 13.5px; line-height: 1.4; } .lp-plan li svg { flex: 0 0 auto; margin-top: 2px; color: var(--text-success); }
 .lp-note { margin: 18px 0 0; text-align: center; font-size: 13px; color: var(--muted); }
@@ -12524,7 +12513,7 @@ button.summary-adjust-row:hover { background: rgb(var(--primary-rgb) / .06); bor
 .tm-title-in { width: 100%; margin-top: -6px; font-family: var(--font-display); font-size: 22px; font-weight: 700; }
 .tm-stats { display: flex; flex-wrap: wrap; gap: 8px; }
 .tm-stat { flex: 1 1 0; display: grid; gap: 2px; min-width: 110px; padding: 10px 14px; border-radius: var(--r-lg); background: color-mix(in srgb, var(--panel) 72%, transparent); border: 1px solid var(--line); }
-.tm-stat b { white-space: nowrap; font-family: var(--font-display); font-size: 20px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.tm-stat b { white-space: nowrap; font-family: var(--font-ui); font-size: 20px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .tm-stat span { font-size: 12px; color: var(--muted); }
 .tm-stat.is-warn b { color: var(--text-warning); }
 .tm-meta { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
@@ -12555,14 +12544,14 @@ button.summary-adjust-row:hover { background: rgb(var(--primary-rgb) / .06); bor
 .tm-live-dot::after { content: ""; position: absolute; inset: 0; border-radius: var(--r-pill); background: var(--red); animation: tmPing 1.8s cubic-bezier(0, 0, .2, 1) infinite; }
 @keyframes tmPing { 75%, 100% { transform: scale(2.6); opacity: 0; } }
 .tm-live-left { display: grid; justify-items: end; flex: 0 0 auto; text-align: right; }
-.tm-live-left b { font-family: var(--font-display); font-size: 34px; font-weight: 700; line-height: 1; color: var(--primary-text); font-variant-numeric: tabular-nums; }
+.tm-live-left b { font-family: var(--font-ui); font-size: 34px; font-weight: 700; line-height: 1; color: var(--primary-text); font-variant-numeric: tabular-nums; }
 .tm-live-left span { font-size: 12px; color: var(--muted); }
 .tm-live-bar, .tm-card-bar { height: 8px; border-radius: var(--r-pill); background: rgb(var(--primary-rgb) / .12); overflow: hidden; }
 .tm-live-bar i, .tm-card-bar i { display: block; height: 100%; border-radius: var(--r-pill); background: linear-gradient(90deg, var(--primary2), var(--primary)); box-shadow: var(--glow-sm); }
 .tm-card-bar { height: 4px; margin-top: 4px; }
 .tm-live-next { display: flex; align-items: baseline; gap: 10px; padding: 10px 12px; border-radius: var(--r-md); background: var(--panel2); font-size: 14px; }
 .tm-live-next > i { flex: 0 0 auto; align-self: center; width: 8px; height: 8px; border-radius: var(--r-pill); background: var(--tm-k); }
-.tm-live-next b { font-family: var(--font-display); font-variant-numeric: tabular-nums; }
+.tm-live-next b { font-family: var(--font-ui); font-variant-numeric: tabular-nums; }
 .tm-live-next span:last-child { min-width: 0; overflow-wrap: anywhere; }
 .tm-shift { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .tm-seg { display: inline-flex; padding: 3px; border-radius: var(--r-pill); background: var(--panel2); border: 1px solid var(--line); }
@@ -13126,7 +13115,7 @@ div.deal-cal-row:hover { background: var(--panel2); border-color: var(--line); }
 .act-link { color: var(--primary-text, var(--primary)); text-decoration: none; }
 .act-link:hover { text-decoration: underline; }
 .act-right { display: flex; align-items: center; }
-.act-amt { font-family: var(--font-display); font-weight: 700; font-size: 15px; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; white-space: nowrap; }
+.act-amt { font-family: var(--font-ui); font-weight: 700; font-size: 15px; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; white-space: nowrap; }
 .act-amt.is-in { color: var(--text-success); }
 .act-amt.is-out { color: var(--text-danger); }
 .act-undo { border-color: color-mix(in srgb, var(--text-danger) 35%, var(--line)); }
@@ -13497,3 +13486,198 @@ div.deal-cal-row:hover { background: var(--panel2); border-color: var(--line); }
   .clients-head { flex-wrap: wrap; }
   .clients-head > :first-child { flex: 1 0 100%; }
 }
+
+/* ═══ 513. Окна правки: одна шапка, одни поля, один низ ═══════════════════════
+   Поля в окне были трёх ростов сразу: ввод 42px кеглем 16, список 36px кеглем 13
+   полужирным, дата 48px. Теперь всё 40px, 14px, на телефоне 44px и 16px (меньше
+   16 айфон приближает страницу при нажатии). */
+.modal-box:focus-visible, .task-modal-box:focus-visible { outline: none; }
+.m-head { display: flex; align-items: center; gap: 8px; margin-bottom: 18px; }
+.m-head > h2 { flex: 1 1 auto; min-width: 0; line-height: 1.25; }
+.m-row { margin-bottom: 14px; }
+.m-lbl { display: flex; align-items: baseline; gap: 8px; font-size: 12px; font-weight: 600; }
+.m-lbl .u-linkbtn { margin-left: auto; }
+
+.modal-box .field input:not([type="checkbox"]):not([type="radio"]):not(.modal-amount-input),
+.task-modal-box .field input:not([type="checkbox"]):not([type="radio"]),
+.modal-box .field select, .task-modal-box .field select,
+.modal-box .field .uu-select-btn, .task-modal-box .field .uu-select-btn,
+.modal-box .field .dp-field, .modal-box .tagbox {
+  min-height: 40px; border-radius: var(--r-md); font-size: 14px; font-weight: 500;
+}
+.modal-box textarea, .task-modal-box textarea { border-radius: var(--r-md); font-size: 14px; line-height: 1.5; }
+.modal-box .field input::placeholder, .task-modal-box .field input::placeholder,
+.modal-box textarea::placeholder, .task-modal-box textarea::placeholder { color: var(--muted); opacity: .75; }
+
+.dp-field-text { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 8px; }
+.dp-field-text b { font-size: 14px; font-weight: 600; }
+
+/* Теги внутри поля */
+.tagbox { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 4px 6px; border: 1px solid var(--line); background: var(--input); cursor: text; transition: border-color var(--dur-1), box-shadow var(--dur-1); }
+.tagbox:focus-within { border-color: rgb(var(--primary-rgb) / .65); box-shadow: 0 0 0 4px rgb(var(--primary-rgb) / .14); }
+.tagbox-tag { display: inline-flex; align-items: center; gap: 2px; max-width: 100%; padding: 0 2px 0 9px; min-height: 28px; border-radius: var(--r-sm); background: rgb(var(--primary-rgb) / .14); color: var(--primary-on-tint); font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+.tagbox-tag button { display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: var(--r-xs); background: none; color: inherit; opacity: .7; }
+.modal-box .field .tagbox input { flex: 1 1 80px; width: auto; min-width: 80px; min-height: 28px; padding: 0 6px; border: 0; background: none; box-shadow: none; outline: none; }
+.tagbox-more { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.tagbox-more button { padding: 2px 0; border: 0; background: none; color: var(--muted); font-size: 12px; font-weight: 600; }
+.tagbox-more button::before { content: "+ "; opacity: .6; }
+
+/* Низ окна: прилипает к краю, слева опасное и тихое, справа главное */
+.m-foot {
+  position: sticky; bottom: -28px; z-index: 2;
+  display: flex; align-items: center; gap: 8px;
+  margin: 22px -28px -28px; padding: 14px 28px;
+  border-top: 1px solid var(--line);
+  border-radius: 0 0 var(--r-xl) var(--r-xl);
+  background: linear-gradient(var(--panel), var(--panel)), var(--bg2);
+}
+.task-modal-box .m-foot { bottom: -24px; margin: 20px -24px -24px; padding: 14px 24px; }
+.task-modal-box { max-height: calc(100dvh - 48px); overflow-y: auto; }
+.m-foot-gap { flex: 1 1 0; }
+.m-foot .btn { min-height: 38px; }
+.m-foot .m-save { min-width: 116px; font-weight: 600; }
+.m-del, .m-del:hover { background: transparent; border-color: transparent; color: var(--text-danger); }
+.m-del { margin-left: -12px; padding: 7px 12px; }
+.btn.danger.m-save { background: var(--red); }
+
+@media (hover: hover) {
+  .m-del:hover { background: color-mix(in srgb, var(--red) 12%, transparent); }
+  .tagbox-tag button:hover { opacity: 1; background: rgb(var(--primary-rgb) / .2); }
+  .tagbox-more button:hover { color: var(--primary-text); }
+}
+@media (max-width: 768px) {
+  .m-foot, .task-modal-box .m-foot { bottom: -20px; margin: 18px -16px -20px; padding: 12px 16px; }
+}
+@media (max-width: 640px) {
+  .modal-box .field input:not([type="checkbox"]):not([type="radio"]):not(.modal-amount-input),
+  .task-modal-box .field input:not([type="checkbox"]):not([type="radio"]),
+  .modal-box .field select, .task-modal-box .field select,
+  .modal-box .field .uu-select-btn, .task-modal-box .field .uu-select-btn,
+  .modal-box .field .dp-field, .modal-box .tagbox { min-height: 44px; font-size: 16px; }
+  .modal-box textarea, .task-modal-box textarea { font-size: 16px; }
+  .modal-box .field .tagbox input { min-height: 34px; }
+  .tagbox-tag { min-height: 34px; }
+  .tagbox-tag button { width: 34px; height: 34px; }
+  .tagbox-more button { min-height: 44px; font-size: 13px; }
+  .tagbox-more { gap: 0 16px; }
+  .m-lbl .u-linkbtn { min-height: 44px; margin: -14px 0 -14px auto; }
+  /* Удаление на телефоне остаётся значком: подпись отъедала бы место у «Сохранить» */
+  .m-foot { bottom: calc(-1 * max(20px, env(safe-area-inset-bottom, 20px))) !important; margin-bottom: calc(-1 * max(20px, env(safe-area-inset-bottom, 20px))) !important; padding-bottom: max(12px, env(safe-area-inset-bottom, 12px)) !important; border-radius: 0; }
+  .m-foot .btn { min-height: 46px; }
+  .m-foot-gap { display: none; }
+  .m-del { flex: 0 0 46px; margin-left: 0; padding: 0; border-color: color-mix(in srgb, var(--red) 32%, transparent); }
+  .m-del span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .m-foot .m-cancel { flex: 1 1 0; }
+  .m-foot .m-save { flex: 2 1 0; }
+}
+
+/* 513: контурному значку нужен свой размер. Сплошной на 15px читался пятном, линия
+   на тех же 15px теряла бы детали, поэтому в меню он 18px. */
+.sidebar-nav-item > svg { width: 18px; height: 18px; }
+.sidebar-nav-item svg { opacity: .78; }
+.db-stat-icon svg { width: 16px; height: 16px; }
+.deal-card-pin { flex: 0 0 auto; display: inline-flex; color: var(--primary-text); }
+
+.m-row { align-items: start; }
+.m-row > .field { align-content: start; }
+/* Латиница и кириллица в подписи дают строку разной высоты, поля расходились на 1px */
+.modal-box .field > label { line-height: 16px; }
+
+/* ═══ 513. Раздел без общей рамки ════════════════════════════════════════════
+   Каждый раздел лежал в большой панели, а внутри неё лежали ещё рамки: плитки,
+   карточки, таблицы. Две-три рамки подряд вокруг одного числа. На «Проектах» так
+   не было, и смотрелись они лучше остальных. Теперь заголовок стоит на полотне, а
+   рамку имеет только то, что внутри. Порядок блоков прежний. */
+#appContent > .panel, #appContent > .services-page .panel:has(> .section-title h1), #appContent > div > .page-flat, .deal-layout-main .panel:has(> .section-title h1), .deal-layout-main .panel:has(> .fin-summary-grid) {
+  padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none;
+}
+.section-title h1, .cal-header-title h1 { font-size: 26px; font-weight: 700; }
+@media (max-width: 768px) { .section-title h1, .cal-header-title h1 { font-size: 21px; } }
+.section-title > div > p, .cal-header-sub { margin: 0; font-size: 14px; line-height: 1.45; }
+[data-theme="light"] #appContent > .panel, [data-theme="light"] #appContent > .services-page, [data-theme="light"] .db-stat-row, [data-theme="light"] .deal-layout-main .panel:has(> .section-title h1), [data-theme="light"] .deal-layout-main .panel:has(> .fin-summary-grid) { --panel2: var(--bg2); }
+
+/* Карточка клиента: имя целиком, до двух строк */
+.clients-grid .client-card .client-card-head { align-items: flex-start; }
+.client-card-id { align-self: center; }
+.clients-grid .client-card-nums { margin-top: 0; }
+.client-card-id h3 { white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+
+/* Календарь: месяц одной таблицей, а не сорок две карточки */
+.cal-weekdays { margin: 0; border: 1px solid var(--line); border-radius: var(--r-xl) var(--r-xl) 0 0; background: var(--panel); }
+.cal-grid-wrap { gap: 0; margin-bottom: 14px; border: 1px solid var(--line); border-top: 0; border-radius: 0 0 var(--r-xl) var(--r-xl); overflow: hidden; background: var(--panel); }
+.cal-event-who { display: none; }
+@media (min-width: 1700px) { .cal-event-who { display: inline; } }
+.cal-cell { border: 0; border-radius: 0; background: none; box-shadow: 1px 0 0 var(--line), 0 1px 0 var(--line); min-height: 88px; }
+.cal-cell.has-deadline { box-shadow: 1px 0 0 var(--line), 0 1px 0 var(--line); }
+.cal-cell.today { background: rgb(var(--primary-rgb) / .08); }
+.cal-cell.selected { background: rgb(var(--primary-rgb) / .1); box-shadow: inset 0 0 0 2px rgb(var(--primary-rgb) / .55); }
+.cal-cell.other-month { opacity: 1; }
+.cal-cell.other-month > * { opacity: .4; }
+.cal-event-label { padding: 2px 6px; font-size: 12px; }
+@media (min-width: 641px) { .cal-dots { display: none; } .cal-day-num { margin-bottom: 4px; } }
+
+/* Задачи: группа одним списком, свойства словами, а не россыпью капсул */
+.gtask-list { gap: 0; }
+.gtask-group { border: 1px solid var(--line); border-radius: var(--r-xl); background: var(--panel); overflow: hidden; }
+.gtask-group .gtask-row { padding: 11px 16px; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.gtask-group .gtask-row + .gtask-row { border-top: 1px solid var(--line); }
+.gtask-group .gtask-project, .gtask-group .gtask-project.personal { padding: 0; border: 0; background: none; color: var(--muted); font-weight: 500; }
+.gtask-group .gtask-due { padding: 0; border: 0; background: none; font-weight: 500; }
+.gtask-group .gtask-due:is(.is-overdue, .is-today) { background: none; font-weight: 650; }
+.gtask-row > .gtask-status { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+.gtask-row > .gtask-status::before { content: ""; width: 7px; height: 7px; border-radius: var(--r-pill); background: var(--st-c); }
+.gtask-del-gap { flex: 0 0 32px; }
+@media (hover: hover) { .gtask-group .gtask-row:hover { border-color: var(--line); background: rgb(var(--primary-rgb) / .05); box-shadow: none; } }
+@media (max-width: 640px) { .gtask-del-gap { display: none; } .gtask-group .gtask-row { padding: 12px 14px; } }
+
+/* Поиск на широком экране полем: иконка-лупа среди четырёх кнопок не читалась входом */
+.topbar-search-text, .topbar-search-kbd { display: none; }
+@media (min-width: 1161px) {
+  .topbar-search { display: inline-flex; align-items: center; gap: 8px; width: auto; min-width: 176px; padding: 0 8px 0 11px; color: var(--muted); }
+  .topbar-search-text { display: block; flex: 1; text-align: left; font-size: 13px; }
+  .topbar-search-kbd { display: block; padding: 2px 6px; border-radius: var(--r-xs); background: color-mix(in srgb, var(--text) 7%, transparent); color: var(--muted); font: 600 11px/1.4 var(--font-ui); }
+}
+@media (max-width: 640px) { .cal-cell { min-height: 54px; } }
+.client-card-stats, .clients-grid .client-card > .client-card-facts { margin-top: auto; }
+/* Прилипшие строки каталога стоят на полотне, а не на панели */
+.services-page .catalog-block-head { background: var(--bg); }
+@media (min-width: 769px) { .services-page .catalog-body-main > .catalog-toolbar { background: var(--bg); box-shadow: 0 0 0 6px var(--bg); } }
+@media (max-width: 768px) { .sec-back-row { margin-bottom: 6px; } }
+
+/* Шапка сделки: имя крупно и целиком, этапы строкой. Имя сделки стояло 14px в узкой
+   кнопке (клиент обрывался на «Ткани и н…»), а шесть пройденных этапов зелёными
+   капсулами кричали громче него. Пройденное теперь отметка с подписью. */
+.deal-switcher-btn-caption { font-size: 12px; font-weight: 500; letter-spacing: 0; }
+@media (min-width: 1025px) {
+  .deal-switcher-btn { max-width: min(400px, 34vw); padding: 7px 14px; border-radius: var(--r-lg); }
+  .deal-switcher-btn-label { font-size: 17px; font-weight: 700; letter-spacing: -.015em; }
+}
+.dsp-pill { display: inline-flex; align-items: center; gap: 5px; padding: 5px 12px; border: 0; font-weight: 600; }
+.dsp-step.done .dsp-pill, [data-theme="light"] .dsp-step.done .dsp-pill { padding: 5px 8px; border: 0; background: none; color: var(--text); }
+.dsp-step.done .dsp-pill svg { color: var(--text-success); }
+.dsp-step:not(.done):not(.active) .dsp-pill { padding: 5px 8px; }
+.dsp-step.active .dsp-pill { font-weight: 700; }
+@media (hover: hover) { .dsp-step:not(.active):hover .dsp-pill { background: rgb(var(--primary-rgb) / .1); color: var(--primary-text); } }
+
+/* Поступление или расход: переключатель одной дорожкой. Сплошная красная капсула вверху
+   спорила с такой же красной кнопкой внизу. */
+.modal-type-switch { gap: 0; padding: 3px; margin-bottom: 16px; border: 1px solid var(--line); border-radius: var(--r-lg); background: color-mix(in srgb, var(--text) 3%, transparent); }
+.modal-type-btn { flex: 1; min-height: 34px; padding: 6px 12px; border: 0; border-radius: var(--r-md); font-weight: 600; }
+.modal-type-btn.income.active { background: color-mix(in srgb, var(--green) 18%, transparent); color: var(--text-success); }
+.modal-type-btn.expense.active { background: color-mix(in srgb, var(--red) 16%, transparent); color: var(--text-danger); }
+@media (max-width: 640px) { .modal-type-btn { min-height: 44px; } }
+.deal-layout-main .panel:has(> .section-title h1), .deal-layout-main .panel:has(> .fin-summary-grid) { margin-top: 10px; }
+
+/* Состав пакета: список с отметками вместо разлинованной таблицы */
+.pkg-item-line { display: flex; align-items: flex-start; gap: 7px; padding: 3px 0; border: 0; line-height: 1.4; }
+.pkg-item-line svg { flex: 0 0 auto; margin-top: 2px; color: var(--primary-text); }
+
+/* На телефоне подпись плитки переносится, а не обрывается */
+@media (max-width: 768px) { .cal-sum-tile small { white-space: normal; overflow: visible; line-height: 1.35; } }
+
+/* Имя сделки в шапке там, где выбор сделки ушёл в колонку слева */
+.deal-bar-name { display: none; }
+@media (min-width: 1441px) {
+  .deal-nav-group > .deal-bar-name { display: block; flex: 0 1 auto; max-width: 420px; margin: 0 4px 0 2px; font-size: 18px; font-weight: 700; letter-spacing: -.015em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}
+@media (max-width: 768px) { .gtask-title { white-space: normal; overflow-wrap: anywhere; } }

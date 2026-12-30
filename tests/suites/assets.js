@@ -646,6 +646,11 @@ module.exports = async function ({ test }) {
       assert(names.includes(need), "в базе нет иконки " + need);
     }
     assert(/function icon\(name, size\)[\s\S]{0,200}ICON_PATHS\[name\]/.test(app), "icon() больше не читает ICON_PATHS");
+    // Несуществующее имя icon() рисует пустым местом и молчит: «N полей не
+    // заполнено» в договоре так и жила без значка до сборки 513.
+    const есть = new Set([...m[1].matchAll(/^\s+"?([A-Za-z][\w-]*)"?:/gm)].map((x) => x[1]));
+    const нет = [...new Set([...app.matchAll(/\bicon\("([\w-]+)"/g)].map((x) => x[1]))].filter((n) => !есть.has(n));
+    assertEqual(нет.length, 0, "в ICON_PATHS нет значков: " + нет.join(", "));
   });
 
   /* Название и обещание витрины. 02.08.2026 владелец убрал «CRM» с витрины

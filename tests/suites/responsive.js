@@ -354,7 +354,10 @@ module.exports = async function ({ browser, baseUrl, test, shotDir }) {
           .reduce((a, x, i) => a + x * [.2126, .7152, .0722][i], 0);
         const ratio = (a, b) => { const [h, l] = lum(a) > lum(b) ? [a, b] : [b, a];
           return (lum(h) + .05) / (lum(l) + .05); };
-        const bg = rgb(getComputedStyle(document.querySelector(".panel")).backgroundColor);
+        // Фон, который глаз видит под пунктом: с 513 корневая панель раздела
+        // прозрачна, поэтому поднимаемся до первого закрашенного предка.
+        let под = nav; while (под && getComputedStyle(под).backgroundColor === "rgba(0, 0, 0, 0)") под = под.parentElement;
+        const bg = rgb(getComputedStyle(под || document.body).backgroundColor);
         // Наложение цвета с opacity на фон — что глаз и видит.
         const blend = (el) => {
           const c = rgb(getComputedStyle(el).color);

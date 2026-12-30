@@ -9,6 +9,9 @@
 
   const app = () => window.app || {};
   const NEWS = [
+    { id: "design-2026-12", date: "2026-12-30", text: "Обновили вид: новые значки, меньше рамок, чище календарь",
+      label: "Открыть календарь",
+      open: () => app().go?.("global-calendar") },
     { id: "remind-2026-12", date: "2026-12-30", text: "Напоминание об оплате уходит клиенту: готовый текст в один клик",
       label: "Открыть список должников",
       open: () => { app().setGFinSubTab?.("receivables"); app().go?.("global-finances"); } },
