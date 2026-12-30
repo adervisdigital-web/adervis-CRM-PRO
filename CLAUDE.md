@@ -213,7 +213,7 @@ ACTIVE версия 10 от 15.07.2026, `supabase secrets list` — `GEMINI_API_
   `list / delete / download / deploy / new / serve`. Смотреть в дашборде.
   Что задеплоено и когда — `supabase functions list`, какие секреты стоят —
   `supabase secrets list` (показывает имена и хэши, не значения)
-- Деплой: `git push origin main` → GitHub Pages автоматически
+- Деплой: `git push origin main` → `.github/workflows/deploy.yml` собирает сжатую папку сайта (`.github/build-site.sh`) и отдаёт GitHub Pages, около минуты. Новый публичный файл в корне репозитория надо добавить в белый список скрипта, иначе на сайт он не попадёт
 - **`ROADMAP.md`, `PLAN.md`, `NEXT.md`, `PRODUCT.md`, `REFUNDS.md` и планы —
   в `.gitignore`**: их нет в репозитории, только на машине владельца. В свежем
   клоне ссылки на них не разрешатся — это не пропажа. В репозитории намеренно
